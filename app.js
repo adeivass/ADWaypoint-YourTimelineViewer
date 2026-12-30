@@ -9,6 +9,7 @@
   const eventsList = $("#events-list");
   const colors = { green: "#245b47", terra: "#c77954" };
   const photonCacheKey = "adwaypoint-photon-cache-v1";
+  const maxCityLookups = 30;
   const photonCache = new Map();
   const mapAspectPresets = {
     phone: { ratio: 9 / 16, width: 1080, height: 1920 },
@@ -52,6 +53,7 @@
       lastCameraPosition: null,
     },
     geocoding: false,
+    geocodeMode: null,
     geocodeController: null,
     geocodeProgress: null,
     videoRecorder: null,
@@ -417,6 +419,7 @@
     frame.style.width = `${width}px`;
     frame.style.height = `${height}px`;
     state.map?.resize();
+    updateCityLabelControl();
   }
 
   function showWorkspace() {
@@ -829,6 +832,8 @@
     state.rangeMouseLeaveHandler = null;
     state.routeFeatures = [];
     state.routeUpdateAt = 0;
+    if (state.map.getLayer("timeline-city-labels")) state.map.removeLayer("timeline-city-labels");
+    if (state.map.getSource("timeline-city-labels")) state.map.removeSource("timeline-city-labels");
     if (state.map.getLayer("timeline-path")) state.map.removeLayer("timeline-path");
     if (state.map.getSource("timeline-path")) state.map.removeSource("timeline-path");
   }
@@ -846,6 +851,8 @@
     if (state.viewMode === "range") {
       drawRangeMap(getRangeEvents());
       if (state.playback.track.length) updatePlaybackPosition(state.playback.progress);
+      drawCityLabelLayer();
+      updateCityLabelControl();
       return;
     }
     clearTimelineMapLayers();
@@ -927,6 +934,8 @@
       state.map.flyTo({ center: [0, 20], zoom: 2 });
     }
     if (state.playback.track.length) updatePlaybackPosition(state.playback.progress);
+    drawCityLabelLayer();
+    updateCityLabelControl();
   }
 
   function escapeHtml(value) {
@@ -1259,6 +1268,108 @@
     }
   }
 
+  function sampleCityLookupPoints(track = state.playback.track) {
+    if (!track.length) return [];
+    if (track.length === 1) return [track[0]];
+    let totalDistance = 0;
+    for (let index = 1; index < track.length; index += 1) {
+      totalDistance += distanceMeters(track[index - 1], track[index]);
+    }
+    if (!totalDistance) return [track[0]];
+    const spacing = Math.max(30000, totalDistance / (maxCityLookups - 1));
+    const sampled = [track[0]];
+    let distance = 0;
+    let nextSample = spacing;
+    for (let index = 1; index < track.length && sampled.length < maxCityLookups - 1; index += 1) {
+      distance += distanceMeters(track[index - 1], track[index]);
+      if (distance >= nextSample) {
+        sampled.push(track[index]);
+        nextSample += spacing;
+      }
+    }
+    sampled.push(track.at(-1));
+    return [...new Map(sampled.map((point) => [photonKey(point), point])).values()];
+  }
+
+  function cityLabelFeatures(track = state.playback.track) {
+    const labels = new Map();
+    for (const point of sampleCityLookupPoints(track)) {
+      const result = photonCache.get(photonKey(point));
+      if (!result?.city) continue;
+      const name = result.city.trim();
+      if (!name) continue;
+      const key = `${(result.country || "").toLocaleLowerCase()}|${name.toLocaleLowerCase()}`;
+      if (labels.has(key)) continue;
+      labels.set(key, {
+        type: "Feature",
+        properties: { name },
+        geometry: { type: "Point", coordinates: [point.lng, point.lat] },
+      });
+    }
+    return [...labels.values()];
+  }
+
+  function drawCityLabelLayer() {
+    if (!state.map || !state.mapLoaded) return;
+    const id = "timeline-city-labels";
+    const features = cityLabelFeatures();
+    const source = state.map.getSource(id);
+    if (!features.length) {
+      if (state.map.getLayer(id)) state.map.removeLayer(id);
+      if (source) state.map.removeSource(id);
+      return;
+    }
+    const data = { type: "FeatureCollection", features };
+    if (source) {
+      source.setData(data);
+      return;
+    }
+    state.map.addSource(id, { type: "geojson", data });
+    state.map.addLayer({
+      id,
+      type: "symbol",
+      source: id,
+      minzoom: 0,
+      maxzoom: 3,
+      layout: {
+        "text-field": ["get", "name"],
+        "text-font": ["Noto Sans Bold"],
+        "text-max-width": 8,
+        "text-offset": [0, 0.2],
+        "text-size": 12,
+      },
+      paint: {
+        "text-color": "#245b47",
+        "text-halo-color": "#fff",
+        "text-halo-width": 2,
+      },
+    });
+  }
+
+  function updateCityLabelControl() {
+    const button = $("#resolve-city-labels");
+    if (!button) return;
+    const overviewZoom = playbackOverviewZoom();
+    const isRelevant = overviewZoom !== null && overviewZoom < 3;
+    const points = sampleCityLookupPoints();
+    const needsLookup = points.some((point) => {
+      const key = photonKey(point);
+      if (!photonCache.has(key)) return true;
+      const result = photonCache.get(key);
+      return result !== null && !Object.prototype.hasOwnProperty.call(result, "city");
+    });
+    const labels = cityLabelFeatures().length;
+    button.classList.toggle("hidden", !isRelevant);
+    $("#city-label-note").classList.toggle("hidden", !isRelevant);
+    button.disabled = !isRelevant || state.geocoding || (!needsLookup && !labels);
+    button.textContent = state.geocodeMode === "cities" && state.geocodeProgress
+      ? `Finding cities ${state.geocodeProgress.completed}/${state.geocodeProgress.total}…`
+      : needsLookup ? "Find city names" : labels ? "Show city names" : "No city names found";
+    button.setAttribute("aria-label", needsLookup
+      ? "Find city names using Photon; sends up to 30 sampled route coordinates"
+      : "Show city names from Photon results cached in this browser");
+  }
+
   function loadPhotonCache() {
     try {
       const saved = localStorage.getItem(photonCacheKey);
@@ -1268,7 +1379,12 @@
       for (const entry of entries) {
         if (!Array.isArray(entry) || entry.length !== 2) continue;
         const [key, value] = entry;
-        if (typeof key !== "string" || (value !== null && (!value || typeof value.title !== "string"))) continue;
+        if (typeof key !== "string" || (value !== null && (
+          !value
+          || typeof value.title !== "string"
+          || (value.city != null && typeof value.city !== "string")
+          || (value.country != null && typeof value.country !== "string")
+        ))) continue;
         photonCache.set(key, value);
       }
     } catch (error) {
@@ -1296,6 +1412,9 @@
       properties.suburb,
       properties.district,
       properties.city,
+      properties.town,
+      properties.village,
+      properties.municipality,
       properties.county,
       properties.state,
       properties.country,
@@ -1305,7 +1424,17 @@
     const subtitle = [...new Set(choices.slice(1).filter((value) => value.toLowerCase() !== title.toLowerCase()))]
       .slice(0, 3)
       .join(" · ");
-    return { title, subtitle };
+    const cityName = [properties.city, properties.town, properties.village, properties.municipality]
+      .find((value) => typeof value === "string" && value.trim())?.trim();
+    const placeName = ["city", "town", "village"].includes(String(properties.osm_value || "").toLowerCase())
+      ? (typeof properties.name === "string" ? properties.name.trim() : "")
+      : null;
+    return {
+      title,
+      subtitle,
+      city: cityName || placeName || null,
+      country: typeof properties.country === "string" ? properties.country.trim() : null,
+    };
   }
 
   async function lookupPhoton(latlng, signal) {
@@ -1324,25 +1453,14 @@
     return formatPhotonResult(data.features?.[0]);
   }
 
-  async function resolvePlaceNames() {
-    if (state.geocoding) return;
-    const candidates = new Map();
-    for (const event of currentViewEvents()) {
-      if (event.kind !== "place" || !event.needsGeocoding || !event.latlng) continue;
-      const key = photonKey(event.latlng);
-      if (!photonCache.has(key) && !candidates.has(key)) candidates.set(key, event.latlng);
-    }
-    const batch = [...candidates.entries()].slice(0, 50);
-    if (!batch.length) {
-      updateGeocodeControl(currentViewEvents());
-      return;
-    }
-
+  async function lookupPhotonBatch(batch, mode) {
     const controller = new AbortController();
     state.geocoding = true;
+    state.geocodeMode = mode;
     state.geocodeController = controller;
     state.geocodeProgress = { completed: 0, total: batch.length };
     updateGeocodeControl(currentViewEvents());
+    updateCityLabelControl();
     let resolved = 0;
     let notFound = 0;
     let failed = 0;
@@ -1357,8 +1475,13 @@
         lastRequestAt = Date.now();
         try {
           const result = await lookupPhoton(latlng, controller.signal);
-          photonCache.set(key, result);
-          if (result) resolved += 1;
+          const cached = photonCache.get(key);
+          if (result) photonCache.set(key, { ...cached, ...result });
+          else if (!photonCache.has(key)) photonCache.set(key, null);
+          else if (cached && !Object.prototype.hasOwnProperty.call(cached, "city")) {
+            photonCache.set(key, { ...cached, city: null });
+          }
+          if (mode === "cities" ? Boolean(result?.city) : Boolean(result)) resolved += 1;
           else notFound += 1;
         } catch (error) {
           if (controller.signal.aborted) break;
@@ -1367,23 +1490,70 @@
         }
         state.geocodeProgress.completed += 1;
         updateGeocodeControl(currentViewEvents());
+        updateCityLabelControl();
       }
-      if (controller.signal.aborted) return;
-      applyPhotonCacheToEvents(state.events);
-      buildDays();
-      renderCurrentView();
-      drawMap();
-      const cacheError = savePhotonCache();
-      const summary = `${resolved} place names found${notFound ? `, ${notFound} not found` : ""}${failed ? `, ${failed} lookup${failed === 1 ? "" : "s"} failed (${firstError})` : ""}.`;
-      showToast(cacheError
-        ? `${summary} Names are available for this session, but the browser could not save its local cache: ${cacheError.message}`
-        : `${summary} Place names are cached in this browser.`);
     } finally {
       state.geocoding = false;
+      state.geocodeMode = null;
       state.geocodeController = null;
       state.geocodeProgress = null;
       updateGeocodeControl(currentViewEvents());
+      updateCityLabelControl();
     }
+    return { aborted: controller.signal.aborted, resolved, notFound, failed, firstError };
+  }
+
+  async function resolvePlaceNames() {
+    if (state.geocoding) return;
+    const candidates = new Map();
+    for (const event of currentViewEvents()) {
+      if (event.kind !== "place" || !event.needsGeocoding || !event.latlng) continue;
+      const key = photonKey(event.latlng);
+      if (!photonCache.has(key) && !candidates.has(key)) candidates.set(key, event.latlng);
+    }
+    const batch = [...candidates.entries()].slice(0, 50);
+    if (!batch.length) {
+      updateGeocodeControl(currentViewEvents());
+      return;
+    }
+    const result = await lookupPhotonBatch(batch, "places");
+    if (result.aborted) return;
+    applyPhotonCacheToEvents(state.events);
+    buildDays();
+    renderCurrentView();
+    drawMap();
+    const cacheError = savePhotonCache();
+    const summary = `${result.resolved} place names found${result.notFound ? `, ${result.notFound} not found` : ""}${result.failed ? `, ${result.failed} lookup${result.failed === 1 ? "" : "s"} failed (${result.firstError})` : ""}.`;
+    showToast(cacheError
+      ? `${summary} Names are available for this session, but the browser could not save its local cache: ${cacheError.message}`
+      : `${summary} Place names are cached in this browser.`);
+  }
+
+  async function resolveCityLabels() {
+    if (state.geocoding) return;
+    const candidates = sampleCityLookupPoints().filter((point) => {
+      const key = photonKey(point);
+      if (!photonCache.has(key)) return true;
+      const result = photonCache.get(key);
+      return result !== null && !Object.prototype.hasOwnProperty.call(result, "city");
+    });
+    const batch = candidates.map((point) => [photonKey(point), point]);
+    if (!batch.length) {
+      drawCityLabelLayer();
+      showToast(cityLabelFeatures().length
+        ? "City names added from Photon results cached in this browser."
+        : "No city names were available in the cached Photon results; no coordinates were sent.");
+      return;
+    }
+    const result = await lookupPhotonBatch(batch, "cities");
+    if (result.aborted) return;
+    drawCityLabelLayer();
+    const cacheError = savePhotonCache();
+    const count = cityLabelFeatures().length;
+    const summary = `${count} city label${count === 1 ? "" : "s"} found${result.notFound ? `, ${result.notFound} route points had no city name` : ""}${result.failed ? `, ${result.failed} lookup${result.failed === 1 ? "" : "s"} failed (${result.firstError})` : ""}.`;
+    showToast(cacheError
+      ? `${summary} Names are available for this session, but the browser could not save its local cache: ${cacheError.message}`
+      : `${summary} City names are cached in this browser.`);
   }
 
   function currentViewEvents() {
@@ -1501,6 +1671,28 @@
     return 6371000 * 2 * Math.atan2(Math.sqrt(boundedHaversine), Math.sqrt(1 - boundedHaversine));
   }
 
+  function playbackBounds() {
+    const bounds = new maplibregl.LngLatBounds();
+    for (const point of state.playback.track) bounds.extend([point.lng, point.lat]);
+    return bounds;
+  }
+
+  function playbackOverviewZoom() {
+    if (!state.map || !state.mapLoaded || !state.playback.track.length) return null;
+    const bounds = playbackBounds();
+    const southwest = bounds.getSouthWest();
+    const northeast = bounds.getNorthEast();
+    const isSingleLocation = Math.abs(southwest.lng - northeast.lng) < 1e-6
+      && Math.abs(southwest.lat - northeast.lat) < 1e-6;
+    if (isSingleLocation) return 13;
+    return state.map.cameraForBounds(bounds, {
+      padding: 64,
+      maxZoom: 14,
+      pitch: 0,
+      bearing: 0,
+    })?.zoom ?? null;
+  }
+
   function followPlaybackCamera(lat, lng, bearing) {
     const playback = state.playback;
     if (!state.map || !playback.followCamera) return;
@@ -1530,8 +1722,7 @@
     playback.followCamera = false;
     playback.lastCameraAt = null;
     playback.lastCameraPosition = null;
-    const bounds = new maplibregl.LngLatBounds();
-    for (const point of playback.track) bounds.extend([point.lng, point.lat]);
+    const bounds = playbackBounds();
     const southwest = bounds.getSouthWest();
     const northeast = bounds.getNorthEast();
     const isSingleLocation = Math.abs(southwest.lng - northeast.lng) < 1e-6
@@ -1671,6 +1862,7 @@
     }
     removePlaybackMarker();
     setPlaybackButton(false);
+    updateCityLabelControl();
   }
 
   function pausePlayback() {
@@ -1725,6 +1917,7 @@
       $("#playback-time").textContent = "No mapped locations";
       $("#playback-toggle").disabled = true;
       $("#playback-progress").disabled = true;
+      updateCityLabelControl();
       return;
     }
     playback.followCamera = true;
@@ -1734,6 +1927,8 @@
     playback.durationMs = Math.min(30000, Math.max(8000, spanDays * 80));
     updatePlaybackPosition(0);
     resumePlayback();
+    drawCityLabelLayer();
+    updateCityLabelControl();
   }
 
   loadPhotonCache();
@@ -1766,6 +1961,7 @@
   $("#draw-range").addEventListener("click", drawDateRange);
   $("#back-to-day").addEventListener("click", returnToSelectedDay);
   $("#resolve-places").addEventListener("click", resolvePlaceNames);
+  $("#resolve-city-labels").addEventListener("click", resolveCityLabels);
   $("#playback-toggle").addEventListener("click", () => {
     if (state.playback.playing) pausePlayback();
     else resumePlayback();
@@ -1804,6 +2000,7 @@
     state.geocodeController?.abort();
     state.geocodeController = null;
     state.geocoding = false;
+    state.geocodeMode = null;
     state.geocodeProgress = null;
     photonCache.clear();
     let cacheClearError = null;
