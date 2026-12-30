@@ -129,6 +129,13 @@ button.calendar-day:hover { background: #eef2ed; }
 .map-legend { position: absolute; bottom: 26px; left: 20px; display: flex; align-items: center; gap: 7px; z-index: 400; padding: 9px 11px; color: #657168; background: rgba(255,255,255,.93); font-size: 9px; border-radius: 3px; box-shadow: 0 3px 12px rgba(39,59,47,.08); }
 .legend-place { width: 8px; height: 8px; background: var(--terra); border: 2px solid white; box-shadow: 0 0 0 1px var(--terra); border-radius: 50%; margin-left: 2px; }
 .legend-path { width: 16px; height: 2px; border-top: 2px dashed var(--green); margin-left: 6px; }
+.playback-bar { position: absolute; z-index: 400; left: 20px; right: 115px; bottom: 64px; min-height: 42px; display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: rgba(255,255,255,.96); border: 1px solid rgba(41,67,48,.07); border-radius: 3px; box-shadow: 0 3px 12px rgba(39,59,47,.08); }
+.playback-button { flex: 0 0 auto; border: 0; border-radius: 3px; background: var(--green); color: #fff; padding: 6px 10px; font-size: 10px; font-weight: 600; cursor: pointer; }
+.playback-button:hover { background: var(--green-dark); }
+.playback-bar input[type="range"] { flex: 1 1 auto; min-width: 30px; accent-color: var(--green); cursor: pointer; }
+.playback-time { min-width: 112px; color: #6f7b72; font-size: 9px; white-space: nowrap; }
+.playback-speed-label { color: #89938b; font-size: 9px; }
+.playback-speed { border: 1px solid var(--line); border-radius: 3px; background: #fff; color: var(--ink); padding: 4px; font-size: 9px; }
 .map-attribution { position: absolute; bottom: 2px; right: 5px; z-index: 400; color: #647168; font-size: 9px; background: rgba(255,255,255,.8); padding: 2px 4px; }
 .map-attribution a { color: inherit; }
 .map-fallback { position: absolute; z-index: 500; inset: 0; display: grid; place-items: center; background: #e9eee7; color: #607065; font-size: 13px; }
@@ -167,6 +174,7 @@ button.calendar-day:hover { background: #eef2ed; }
 .maplibregl-popup-content { border-radius: 4px; font-family: "DM Sans", sans-serif; font-size: 11px; line-height: 1.5; }
 .maplibregl-marker.place-marker { width: 13px; height: 13px; background: var(--terra); border: 2px solid white; border-radius: 50%; box-shadow: 0 0 0 1px var(--terra), 0 2px 5px rgba(0,0,0,.18); cursor: pointer; }
 .maplibregl-marker.record-marker { width: 7px; height: 7px; background: rgba(36,91,71,.72); border: 1px solid white; border-radius: 50%; cursor: pointer; }
+.maplibregl-marker.playback-marker { width: 17px; height: 17px; border: 3px solid #fff; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(36,91,71,.25), 0 2px 7px rgba(0,0,0,.25); }
 
 @media (max-width: 900px) {
   .app-shell { padding: 0 4%; }
@@ -197,6 +205,10 @@ button.calendar-day:hover { background: #eef2ed; }
   .calendar-legend { margin-top: 8px; }
   .sidebar-footer { margin-top: 13px; padding-top: 11px; }
   .map-wrap { flex: none; min-height: 390px; }
+  .playback-bar { left: 10px; right: 76px; bottom: 61px; gap: 6px; padding: 6px; }
+  .playback-time { min-width: 0; max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+  .playback-speed-label { display: none; }
+  .playback-speed { padding: 3px 2px; }
   .day-details { flex: none; max-height: 450px; padding: 17px; }
   .site-footer { gap: 10px; align-items: flex-start; flex-direction: column; justify-content: center; padding: 11px 0; }
 }

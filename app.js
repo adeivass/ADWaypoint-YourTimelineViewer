@@ -22,6 +22,16 @@
     rangeClickHandler: null,
     rangeMouseEnterHandler: null,
     rangeMouseLeaveHandler: null,
+    playback: {
+      track: [],
+      marker: null,
+      frame: 0,
+      startedAt: 0,
+      startedProgress: 0,
+      durationMs: 10000,
+      progress: 0,
+      playing: false,
+    },
     toastTimer: null,
   };
 
@@ -318,9 +328,11 @@
         const latest = [...state.days.keys()].sort().at(-1);
         if (latest) selectDay(latest);
       } else {
+        stopPlayback();
         renderCalendar();
         renderCurrentView();
         drawMap();
+        startPlayback(currentViewEvents());
       }
       const message = `${added.length.toLocaleString()} timeline items loaded${errors.length ? `; ${errors.length} file${errors.length === 1 ? "" : "s"} skipped` : ""}.`;
       showToast(message);
@@ -377,6 +389,7 @@
         state.mapLoaded = true;
         $("#map-fallback").classList.add("hidden");
         drawMap();
+        updatePlaybackPosition(state.playback.progress);
       });
       state.map.on("error", () => {
         if (!state.mapLoaded) $("#map-fallback").classList.remove("hidden");
@@ -595,13 +608,16 @@
     $("#back-to-day").classList.remove("hidden");
     renderCurrentView();
     drawMap();
+    startPlayback(getRangeEvents());
   }
 
   function returnToSelectedDay() {
+    stopPlayback();
     state.viewMode = "day";
     $("#back-to-day").classList.add("hidden");
     renderCurrentView();
     drawMap();
+    startPlayback(state.days.get(state.selectedDay) || []);
   }
 
   /*
@@ -859,6 +875,7 @@
 
   function selectDay(key) {
     if (!state.days.has(key)) return;
+    stopPlayback();
     state.selectedDay = key;
     state.viewMode = "day";
     $("#back-to-day").classList.add("hidden");
@@ -867,6 +884,7 @@
     renderCalendar();
     renderCurrentView();
     drawMap();
+    startPlayback(state.days.get(key));
   }
 
   function showToast(message) {
@@ -875,6 +893,170 @@
     toast.classList.remove("hidden");
     clearTimeout(state.toastTimer);
     state.toastTimer = setTimeout(() => toast.classList.add("hidden"), 5000);
+  }
+
+  function currentViewEvents() {
+    return state.viewMode === "range" ? getRangeEvents() : state.days.get(state.selectedDay) || [];
+  }
+
+  function createPlaybackTrack(events) {
+    const track = [];
+    for (const event of events) {
+      const path = event.kind === "activity" ? (event.path || []).filter(Boolean) : [];
+      if (path.length > 1) {
+        const start = event.date.getTime();
+        const end = event.end?.getTime() || start;
+        path.forEach((point, index) => {
+          const fraction = index / (path.length - 1);
+          track.push({
+            date: new Date(start + (end - start) * fraction),
+            lat: point.lat,
+            lng: point.lng,
+          });
+        });
+      } else if (event.latlng) {
+        track.push({ date: event.date, lat: event.latlng.lat, lng: event.latlng.lng });
+        if (event.kind === "place" && event.end) {
+          track.push({ date: event.end, lat: event.latlng.lat, lng: event.latlng.lng });
+        }
+      }
+    }
+    track.sort((a, b) => a.date - b.date);
+    const maxPoints = 20000;
+    if (track.length > maxPoints) {
+      const stride = Math.ceil((track.length - 1) / (maxPoints - 1));
+      const sampled = track.filter((_, index) => index % stride === 0);
+      if (sampled.at(-1) !== track.at(-1)) sampled.push(track.at(-1));
+      return sampled;
+    }
+    return track;
+  }
+
+  function setPlaybackButton(playing) {
+    const button = $("#playback-toggle");
+    button.textContent = playing ? "Pause" : "Play";
+    button.setAttribute("aria-label", playing ? "Pause timeline" : "Play timeline");
+    button.title = playing ? "Pause timeline" : "Play timeline";
+  }
+
+  function removePlaybackMarker() {
+    if (state.playback.marker) {
+      state.playback.marker.remove();
+      state.playback.marker = null;
+    }
+  }
+
+  function ensurePlaybackMarker(lng, lat) {
+    if (!state.map || !state.mapLoaded || state.playback.marker || !state.playback.track.length) return;
+    const element = document.createElement("div");
+    element.className = "playback-marker";
+    state.playback.marker = new maplibregl.Marker({ element, anchor: "center" })
+      .setLngLat([lng, lat])
+      .addTo(state.map);
+  }
+
+  function updatePlaybackPosition(progress) {
+    const playback = state.playback;
+    if (!playback.track.length) return;
+    playback.progress = Math.max(0, Math.min(1, progress));
+    $("#playback-progress").value = String(Math.round(playback.progress * 1000));
+
+    const first = playback.track[0];
+    const last = playback.track.at(-1);
+    const currentTime = first.date.getTime() + (last.date.getTime() - first.date.getTime()) * playback.progress;
+    let low = 0;
+    let high = playback.track.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (playback.track[middle].date.getTime() <= currentTime) low = middle;
+      else high = middle - 1;
+    }
+    const start = playback.track[low];
+    const end = playback.track[Math.min(low + 1, playback.track.length - 1)];
+    const span = end.date.getTime() - start.date.getTime();
+    const fraction = span > 0 ? (currentTime - start.date.getTime()) / span : 0;
+    const lat = start.lat + (end.lat - start.lat) * fraction;
+    const lng = start.lng + (end.lng - start.lng) * fraction;
+    ensurePlaybackMarker(lng, lat);
+    if (playback.marker) playback.marker.setLngLat([lng, lat]);
+    $("#playback-time").textContent = new Date(currentTime).toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  }
+
+  function stopPlayback(reset = false) {
+    const playback = state.playback;
+    if (playback.frame) cancelAnimationFrame(playback.frame);
+    playback.frame = 0;
+    playback.playing = false;
+    playback.track = [];
+    if (reset) {
+      playback.progress = 0;
+      $("#playback-progress").value = "0";
+      $("#playback-time").textContent = "Ready";
+    }
+    removePlaybackMarker();
+    setPlaybackButton(false);
+  }
+
+  function pausePlayback() {
+    const playback = state.playback;
+    if (playback.frame) cancelAnimationFrame(playback.frame);
+    playback.frame = 0;
+    playback.playing = false;
+    setPlaybackButton(false);
+  }
+
+  function runPlaybackFrame(now) {
+    const playback = state.playback;
+    if (!playback.playing) return;
+    const speed = Number($("#playback-speed").value) || 1;
+    const availableTime = playback.durationMs * (1 - playback.startedProgress) / speed;
+    const progress = playback.startedProgress + Math.min(1, (now - playback.startedAt) / availableTime) * (1 - playback.startedProgress);
+    updatePlaybackPosition(progress);
+    if (progress >= 1) {
+      playback.playing = false;
+      playback.frame = 0;
+      setPlaybackButton(false);
+      return;
+    }
+    playback.frame = requestAnimationFrame(runPlaybackFrame);
+  }
+
+  function resumePlayback() {
+    const playback = state.playback;
+    if (!playback.track.length) {
+      startPlayback(currentViewEvents());
+      return;
+    }
+    if (playback.progress >= 1) updatePlaybackPosition(0);
+    playback.startedProgress = playback.progress;
+    playback.startedAt = performance.now();
+    playback.playing = true;
+    setPlaybackButton(true);
+    playback.frame = requestAnimationFrame(runPlaybackFrame);
+  }
+
+  function startPlayback(events) {
+    stopPlayback(true);
+    const playback = state.playback;
+    playback.track = createPlaybackTrack(events);
+    if (!playback.track.length) {
+      $("#playback-time").textContent = "No mapped locations";
+      $("#playback-toggle").disabled = true;
+      $("#playback-progress").disabled = true;
+      return;
+    }
+    $("#playback-toggle").disabled = false;
+    $("#playback-progress").disabled = false;
+    const spanDays = Math.max(1, (playback.track.at(-1).date - playback.track[0].date) / 86400000);
+    playback.durationMs = Math.min(30000, Math.max(8000, spanDays * 80));
+    updatePlaybackPosition(0);
+    resumePlayback();
   }
 
   input.addEventListener("change", (event) => {
@@ -905,8 +1087,22 @@
   });
   $("#draw-range").addEventListener("click", drawDateRange);
   $("#back-to-day").addEventListener("click", returnToSelectedDay);
+  $("#playback-toggle").addEventListener("click", () => {
+    if (state.playback.playing) pausePlayback();
+    else resumePlayback();
+  });
+  $("#playback-progress").addEventListener("input", (event) => {
+    pausePlayback();
+    updatePlaybackPosition(Number(event.target.value) / 1000);
+  });
+  $("#playback-speed").addEventListener("change", () => {
+    if (!state.playback.playing) return;
+    pausePlayback();
+    resumePlayback();
+  });
   $("#fit-map").addEventListener("click", () => drawMap());
   $("#clear-data").addEventListener("click", () => {
+    stopPlayback(true);
     state.events = [];
     state.days.clear();
     state.selectedDay = null;

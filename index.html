@@ -141,6 +141,17 @@
               </button>
             </div>
             <div class="map-legend"><span class="legend-place"></span> Places <span class="legend-path"></span> Movement</div>
+            <div class="playback-bar" aria-label="Timeline playback controls">
+              <button id="playback-toggle" class="playback-button" type="button" aria-label="Pause timeline" title="Pause timeline">Pause</button>
+              <input id="playback-progress" type="range" min="0" max="1000" value="0" step="1" aria-label="Timeline playback position" />
+              <span id="playback-time" class="playback-time" aria-live="off">Ready</span>
+              <label class="playback-speed-label" for="playback-speed">Speed</label>
+              <select id="playback-speed" class="playback-speed" aria-label="Playback speed">
+                <option value="1">1×</option>
+                <option value="2">2×</option>
+                <option value="4">4×</option>
+              </select>
+            </div>
             <div class="map-attribution"><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · © <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</div>
             <div id="map-fallback" class="map-fallback hidden">The map could not load. Your timeline details are still available below.</div>
           </div>
