@@ -1210,11 +1210,11 @@
     const playback = state.playback;
     if (!state.map || !playback.followCamera) return;
     const now = performance.now();
-    let targetZoom = 16.5;
+    let targetZoom = 15.5;
     if (playback.lastCameraPosition && playback.lastCameraAt !== null) {
       const elapsed = Math.max(0.05, (now - playback.lastCameraAt) / 1000);
       const speedKmh = distanceMeters(playback.lastCameraPosition, { lat, lng }) / elapsed * 3.6;
-      targetZoom = Math.max(11.5, 16.5 - Math.log2(1 + speedKmh / 80) * 1.6);
+      targetZoom = Math.max(11.5, 15.5 - Math.log2(1 + speedKmh / 10000) * 1.3);
     }
     playback.cameraZoom = playback.cameraZoom == null
       ? targetZoom
