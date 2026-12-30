@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f7f4" />
+    <meta
+      name="description"
+      content="Rediscover your journeys with ADWaypoint. Explore your Google Maps Timeline privately—your files stay on your device."
+    />
+    <title>ADWaypoint — Your Timeline Viewer</title>
+    <link rel="preconnect" href="https://unpkg.com" />
+    <link rel="preconnect" href="https://tiles.openfreemap.org" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css"
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="ADWaypoint home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M16 3.5c-5.6 0-10.1 4.5-10.1 10.1 0 7.1 10.1 15 10.1 15s10.1-7.9 10.1-15C26.1 8 21.6 3.5 16 3.5Z" fill="currentColor"/>
+              <circle cx="16" cy="13.5" r="3.5" fill="#F6F7F4"/>
+            </svg>
+          </span>
+          <span class="brand-name">ADWaypoint</span>
+        </a>
+        <div class="privacy-note">
+          <span class="privacy-dot"></span>
+          <span>Private by design</span>
+        </div>
+      </header>
+
+      <section id="welcome" class="welcome">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> YOUR JOURNEY, YOURS ALONE</p>
+          <h1>Everywhere<br />you’ve <em>been.</em></h1>
+          <p class="hero-subtitle">
+            Revisit the places and paths that make up your story. Drop in a Google
+            Timeline export to get started.
+          </p>
+          <label class="upload-button" for="file-input">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3m0 0L6.5 6.5M10 3l3.5 3.5M4 12.5v3A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-3" /></svg>
+            Choose timeline files
+          </label>
+          <p class="upload-hint">JSON files · You can select multiple files at once</p>
+          <details class="export-help">
+            <summary>How do I export my timeline?</summary>
+            <p>In <a href="https://takeout.google.com/" target="_blank" rel="noreferrer">Google Takeout</a>, select Location History (Timeline), download the export, then extract and choose its JSON files here. You can also export from Google Maps Timeline settings on your phone.</p>
+          </details>
+          <div class="privacy-detail">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8V6a4.5 4.5 0 0 1 9 0v2m-10 0h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Zm5.5 4v2" /></svg>
+            Your files are read on this device and never uploaded.
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-topline"><span>FIELD NOTES&nbsp; / &nbsp;01</span><span>37°46'49.8"N</span></div>
+          <svg class="route-art" viewBox="0 0 590 520" fill="none">
+            <path class="contour contour-one" d="M-24 180C54 127 102 168 156 130s99-97 185-77 94 77 174 36 120-13 147 9"/>
+            <path class="contour contour-two" d="M-31 212c86-52 126-16 183-57s99-95 184-76 93 77 174 37 120-14 147 8"/>
+            <path class="contour contour-three" d="M-38 244c94-50 127-12 186-55s100-93 182-75 92 77 174 38 121-15 148 7"/>
+            <path class="contour contour-four" d="M-46 277c103-49 128-9 190-54s100-91 181-74 91 78 174 39 122-16 149 6"/>
+            <path class="route-shadow" d="M97 394c18-44 67-37 70-80s-44-57-16-96 75 2 89-40 45-67 94-45 34 83 81 92 63-11 91-66"/>
+            <path class="route-line" d="M97 394c18-44 67-37 70-80s-44-57-16-96 75 2 89-40 45-67 94-45 34 83 81 92 63-11 91-66"/>
+            <circle cx="97" cy="394" r="10" fill="#F6F7F4" stroke="#245B47" stroke-width="3"/>
+            <circle cx="506" cy="159" r="11" fill="#C77954"/>
+            <circle cx="506" cy="159" r="4" fill="#F6F7F4"/>
+            <circle cx="240" cy="178" r="5" fill="#245B47"/>
+            <circle cx="421" cy="224" r="5" fill="#245B47"/>
+          </svg>
+          <div class="art-card">
+            <div class="art-card-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s6-4.8 6-9.3a6 6 0 1 0-12 0C4 12.2 10 17 10 17Z"/><circle cx="10" cy="7.7" r="2"/></svg></div>
+            <div><span class="art-card-label">A little further</span><strong>Somewhere new</strong></div>
+            <span class="art-card-time">10:42 AM</span>
+          </div>
+          <div class="art-coordinates">A DAY IN YOUR LIFE <span>·</span> SOMEWHERE, ALWAYS</div>
+        </div>
+        <div class="supported-note">Works with Google Takeout <span>·</span> Records.json <span>·</span> Semantic Location History</div>
+      </section>
+
+      <section id="workspace" class="workspace hidden" aria-label="Timeline viewer">
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <div>
+              <p class="eyebrow">YOUR ARCHIVE</p>
+              <h2>Your timeline</h2>
+            </div>
+            <label class="icon-button" for="file-input" title="Add more files" aria-label="Add more files">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+            </label>
+          </div>
+          <div class="archive-summary">
+            <div><strong id="total-days">—</strong><span>days explored</span></div>
+            <div><strong id="total-places">—</strong><span>places found</span></div>
+          </div>
+          <div class="year-control">
+            <label for="year-select">YEAR</label>
+            <select id="year-select" aria-label="Filter by year"></select>
+          </div>
+          <div class="calendar-heading">
+            <button id="prev-month" class="month-arrow" aria-label="Previous month">‹</button>
+            <h3 id="month-label"></h3>
+            <button id="next-month" class="month-arrow" aria-label="Next month">›</button>
+          </div>
+          <div class="calendar-grid calendar-weekdays" aria-hidden="true">
+            <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+          </div>
+          <div id="calendar" class="calendar-grid" role="grid" aria-label="Days with timeline data"></div>
+          <div class="calendar-legend"><span class="legend-dot"></span> A day with memories</div>
+          <div class="sidebar-footer">
+            <div class="local-badge"><span class="privacy-dot"></span> Stored only in this tab</div>
+            <button id="clear-data" class="text-button">Clear data</button>
+          </div>
+        </aside>
+
+        <section class="main-panel">
+          <div class="map-wrap">
+            <div id="map" role="application" aria-label="Map of timeline locations"></div>
+            <div class="map-overlay-top">
+              <div class="map-date">
+                <span class="date-kicker">YOUR DAY</span>
+                <strong id="selected-date">Select a day</strong>
+                <span id="selected-day-summary" class="date-subtitle">Choose a marked date to explore</span>
+              </div>
+              <button id="fit-map" class="map-control" title="Fit all locations" aria-label="Fit all locations">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg>
+              </button>
+            </div>
+            <div class="map-legend"><span class="legend-place"></span> Places <span class="legend-path"></span> Movement</div>
+            <div class="map-attribution"><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · © <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</div>
+            <div id="map-fallback" class="map-fallback hidden">The map could not load. Your timeline details are still available below.</div>
+          </div>
+          <div class="day-details">
+            <div class="day-heading">
+              <div><p class="eyebrow">THE DETAILS</p><h2 id="day-title">Select a day to begin</h2></div>
+              <div id="day-count" class="day-count"></div>
+            </div>
+            <div id="events-list" class="events-list">
+              <div class="empty-day">Choose a highlighted day in the calendar to see its places and movement.</div>
+            </div>
+          </div>
+        </section>
+      </section>
+      <div id="drop-overlay" class="drop-overlay hidden" aria-hidden="true"><div><strong>Drop your timeline files</strong><span>Your location history stays on this device</span></div></div>
+      <input id="file-input" type="file" accept=".json,application/json" multiple hidden />
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+      <footer class="site-footer">
+        <span>Made for the roads you remember.</span>
+        <span>Timeline files stay on your device. Fonts and map assets load from public services.</span>
+      </footer>
+    </main>
+    <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js" crossorigin=""></script>
+    <script src="app.js"></script>
+  </body>
+</html>
