@@ -15,6 +15,12 @@
     square: { ratio: 1, width: 1080, height: 1080 },
     laptop: { ratio: 16 / 9, width: 1920, height: 1080 },
   };
+  const videoMimeTypes = {
+    webm: ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"],
+    mp4: ["video/mp4;codecs=avc1.42E01E", "video/mp4"],
+  };
+  const videoFormatLabels = { webm: "WebM", mp4: "MP4" };
+  const videoFormats = ["webm", "mp4"];
   const state = {
     events: [],
     days: new Map(),
@@ -49,6 +55,7 @@
     geocodeController: null,
     geocodeProgress: null,
     videoRecorder: null,
+    videoFormat: null,
     videoFrame: 0,
     discardVideo: false,
     carExportImagePromise: null,
@@ -1101,21 +1108,34 @@
     if (recorder.state === "recording") recorder.stop();
   }
 
-  async function startMapVideoRecording() {
+  function getVideoMimeType(format) {
+    if (!window.MediaRecorder || typeof HTMLCanvasElement.prototype.captureStream !== "function") return null;
+    return videoMimeTypes[format].find((type) => window.MediaRecorder.isTypeSupported(type)) || null;
+  }
+
+  function updateVideoButtons(activeFormat = null) {
+    for (const format of videoFormats) {
+      const button = $(`#record-map-${format}`);
+      const active = format === activeFormat;
+      const label = videoFormatLabels[format];
+      button.disabled = activeFormat !== null && !active;
+      button.textContent = active ? "Stop recording" : `Record ${label}`;
+      button.setAttribute("aria-label", active ? `Stop ${label} recording` : `Record ${label} video`);
+    }
+  }
+
+  async function startMapVideoRecording(format) {
     if (!state.playback.track.length) throw new Error("Load a timeline with mapped locations before recording.");
     if (!state.map || !state.mapLoaded) throw new Error("The map is not ready yet.");
-    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
-      throw new Error("WebM recording is not supported by this browser.");
-    }
+    const mimeType = getVideoMimeType(format);
+    if (!mimeType) throw new Error(`${videoFormatLabels[format]} recording is not supported by this browser.`);
     const exportCanvas = createExportCanvas();
     const carImage = await getPlaybackCarImage();
     paintExportFrame(exportCanvas, carImage);
     const stream = exportCanvas.canvas.captureStream(30);
     let recorder;
     try {
-      const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
-        .find((type) => MediaRecorder.isTypeSupported(type));
-      recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      recorder = new MediaRecorder(stream, { mimeType });
     } catch (error) {
       stream.getTracks().forEach((track) => track.stop());
       throw error;
@@ -1123,9 +1143,9 @@
 
     const chunks = [];
     state.videoRecorder = recorder;
+    state.videoFormat = format;
     state.discardVideo = false;
-    $("#record-map-video").textContent = "Stop recording";
-    $("#record-map-video").setAttribute("aria-label", "Stop WebM recording");
+    updateVideoButtons(format);
     $("#map-aspect").disabled = true;
     $("#export-map-png").disabled = true;
     recorder.ondataavailable = (event) => {
@@ -1138,15 +1158,15 @@
     recorder.onstop = () => {
       stream.getTracks().forEach((track) => track.stop());
       state.videoRecorder = null;
-      $("#record-map-video").textContent = "Record WebM";
-      $("#record-map-video").setAttribute("aria-label", "Record WebM video");
+      state.videoFormat = null;
+      updateVideoButtons();
       $("#map-aspect").disabled = false;
       $("#export-map-png").disabled = false;
       if (!state.discardVideo && chunks.length) {
-        const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+        const blob = new Blob(chunks, { type: recorder.mimeType || mimeType });
         const aspect = $("#map-aspect").value;
-        downloadBlob(blob, `adwaypoint-${aspect}-timeline.webm`);
-        showToast("Timeline video downloaded. Export was created on this device.");
+        downloadBlob(blob, `adwaypoint-${aspect}-timeline.${format}`);
+        showToast(`${videoFormatLabels[format]} video downloaded. Export was created on this device.`);
       } else if (!state.discardVideo) {
         showToast("The browser did not produce any video data.");
       }
@@ -1156,9 +1176,9 @@
       recorder.start(250);
     } catch (error) {
       state.videoRecorder = null;
+      state.videoFormat = null;
       stream.getTracks().forEach((track) => track.stop());
-      $("#record-map-video").textContent = "Record WebM";
-      $("#record-map-video").setAttribute("aria-label", "Record WebM video");
+      updateVideoButtons();
       $("#map-aspect").disabled = false;
       $("#export-map-png").disabled = false;
       throw error;
@@ -1767,13 +1787,18 @@
   $("#export-map-png").addEventListener("click", () => {
     exportMapPng().catch((error) => showToast(`Could not export map image: ${error.message}`));
   });
-  $("#record-map-video").addEventListener("click", () => {
-    if (state.videoRecorder) {
-      stopMapVideoRecording({ pausePlayback: true });
-      return;
-    }
-    startMapVideoRecording().catch((error) => showToast(`Could not record map video: ${error.message}`));
-  });
+  for (const format of videoFormats) {
+    const button = $(`#record-map-${format}`);
+    button.hidden = !getVideoMimeType(format);
+    button.addEventListener("click", () => {
+      if (state.videoRecorder) {
+        stopMapVideoRecording({ pausePlayback: true });
+        return;
+      }
+      startMapVideoRecording(format).catch((error) => showToast(`Could not record ${videoFormatLabels[format]} video: ${error.message}`));
+    });
+  }
+  updateVideoButtons();
   $("#clear-data").addEventListener("click", () => {
     stopMapVideoRecording({ discard: true });
     state.geocodeController?.abort();
