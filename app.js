@@ -35,6 +35,7 @@
     mapLoaded: false,
     routeFeatures: [],
     routeUpdateAt: 0,
+    markerUpdateAt: 0,
     markers: [],
     rangeClickHandler: null,
     rangeMouseEnterHandler: null,
@@ -718,6 +719,7 @@
           properties: {
             title: event.title,
             time: event.date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
+            timestamp: event.date.getTime(),
           },
           geometry: { type: "Point", coordinates: [event.latlng.lng, event.latlng.lat] },
         });
@@ -739,6 +741,7 @@
           properties: {
             title: "Location recorded",
             time: event.date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
+            timestamp: event.date.getTime(),
           },
           geometry: { type: "Point", coordinates: coordinate },
         });
@@ -758,6 +761,7 @@
       id: "range-places",
       type: "circle",
       source: "range-places",
+      filter: ["<=", ["get", "timestamp"], 0],
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 3, 12, 6],
         "circle-color": colors.terra,
@@ -770,6 +774,7 @@
       id: "range-records",
       type: "circle",
       source: "range-records",
+      filter: ["<=", ["get", "timestamp"], 0],
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 1.5, 12, 3],
         "circle-color": colors.green,
@@ -903,6 +908,8 @@
     for (const event of places) {
       const element = document.createElement("div");
       element.className = "place-marker";
+      element.dataset.timelineTimestamp = String(event.date.getTime());
+      element.style.visibility = "hidden";
       const marker = new maplibregl.Marker({ element, anchor: "center" })
         .setLngLat([event.latlng.lng, event.latlng.lat])
         .setPopup(new maplibregl.Popup({ offset: 9 }).setHTML(`<strong>${escapeHtml(event.title)}</strong><br>${escapeHtml(event.date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }))}`))
@@ -916,6 +923,8 @@
     for (const event of sampledRecords) {
       const element = document.createElement("div");
       element.className = "record-marker";
+      element.dataset.timelineTimestamp = String(event.date.getTime());
+      element.style.visibility = "hidden";
       const marker = new maplibregl.Marker({ element, anchor: "center" })
         .setLngLat([event.latlng.lng, event.latlng.lat])
         .setPopup(new maplibregl.Popup({ offset: 6 }).setText(`${event.date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}${event.accuracy ? ` · ±${Math.round(event.accuracy)} m` : ""}`))
@@ -937,6 +946,24 @@
     if (state.playback.track.length) updatePlaybackPosition(state.playback.progress);
     drawCityLabelLayer();
     updateCityLabelControl();
+  }
+
+  function updateTimelineMarkers(currentTime, force = false) {
+    const now = performance.now();
+    if (!force && state.playback.playing && now - state.markerUpdateAt < 60) return;
+    state.markerUpdateAt = now;
+    if (state.viewMode === "range") {
+      for (const layer of ["range-places", "range-records"]) {
+        if (state.map?.getLayer(layer)) {
+          state.map.setFilter(layer, ["<=", ["get", "timestamp"], currentTime]);
+        }
+      }
+      return;
+    }
+    for (const marker of state.markers) {
+      const element = marker.getElement();
+      element.style.visibility = Number(element.dataset.timelineTimestamp) <= currentTime ? "" : "hidden";
+    }
   }
 
   function escapeHtml(value) {
@@ -1037,6 +1064,7 @@
 
     for (const marker of state.markers) {
       const element = marker.getElement();
+      if (element.style.visibility === "hidden") continue;
       const position = state.map.project(marker.getLngLat());
       const x = position.x * scaleX;
       const y = position.y * scaleY;
@@ -1814,6 +1842,7 @@
     const first = playback.track[0];
     const last = playback.track.at(-1);
     const currentTime = first.date.getTime() + (last.date.getTime() - first.date.getTime()) * playback.progress;
+    updateTimelineMarkers(currentTime, playback.progress >= 1);
     let low = 0;
     let high = playback.track.length - 1;
     while (low < high) {
