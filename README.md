@@ -4,6 +4,7 @@ A static, browser-based viewer for Google Maps Timeline exports. Timeline files 
 
 Photon's server software is licensed under Apache-2.0 (not MIT); the public API has separate fair-use terms and no availability guarantee. Photon uses OpenStreetMap data, which is licensed under ODbL. The app limits lookups to 50 unique places per click and sends no more than one request per second.
 
+
 ## Run locally
 
 Open `index.html` in a modern browser, or serve this directory with any static web server.
