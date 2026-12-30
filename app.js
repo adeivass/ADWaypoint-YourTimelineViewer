@@ -946,13 +946,28 @@
     }
   }
 
-  function ensurePlaybackMarker(lng, lat) {
+  function ensurePlaybackMarker(lng, lat, bearing) {
     if (!state.map || !state.mapLoaded || state.playback.marker || !state.playback.track.length) return;
     const element = document.createElement("div");
     element.className = "playback-marker";
+    element.setAttribute("aria-label", "Animated timeline vehicle");
+    element.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" class="vehicle-halo"/><path d="M18 8h12c2.2 0 4.1 1.4 4.8 3.5L38 20v10l-3.2 7.5A5.2 5.2 0 0 1 30 41H18a5.2 5.2 0 0 1-4.8-3.5L10 30V20l3.2-8.5A5.2 5.2 0 0 1 18 8Z" class="vehicle-body"/><path d="m16 18 2-6h12l2 6v5H16v-5Zm0 9h16v6H16z" class="vehicle-window"/><path d="M10 18h4v7h-4zm24 0h4v7h-4zM10 28h4v6h-4zm24 0h4v6h-4z" class="vehicle-wheel"/><path d="M18 10h4v2h-4zm8 0h4v2h-4z" class="vehicle-light"/></svg>';
     state.playback.marker = new maplibregl.Marker({ element, anchor: "center" })
       .setLngLat([lng, lat])
+      .setRotationAlignment("map")
+      .setRotation(bearing)
       .addTo(state.map);
+  }
+
+  function bearingBetween(start, end) {
+    const radians = (degrees) => degrees * Math.PI / 180;
+    const latitude1 = radians(start.lat);
+    const latitude2 = radians(end.lat);
+    const longitudeDelta = radians(end.lng - start.lng);
+    const y = Math.sin(longitudeDelta) * Math.cos(latitude2);
+    const x = Math.cos(latitude1) * Math.sin(latitude2)
+      - Math.sin(latitude1) * Math.cos(latitude2) * Math.cos(longitudeDelta);
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
   }
 
   function updatePlaybackPosition(progress) {
@@ -977,8 +992,28 @@
     const fraction = span > 0 ? (currentTime - start.date.getTime()) / span : 0;
     const lat = start.lat + (end.lat - start.lat) * fraction;
     const lng = start.lng + (end.lng - start.lng) * fraction;
-    ensurePlaybackMarker(lng, lat);
-    if (playback.marker) playback.marker.setLngLat([lng, lat]);
+    let bearing = null;
+    for (let index = low + 1; index < playback.track.length; index += 1) {
+      const next = playback.track[index];
+      if (Math.abs(next.lat - lat) > 1e-8 || Math.abs(next.lng - lng) > 1e-8) {
+        bearing = bearingBetween({ lat, lng }, next);
+        break;
+      }
+    }
+    if (bearing === null) {
+      for (let index = low - 1; index >= 0; index -= 1) {
+        const previous = playback.track[index];
+        if (Math.abs(previous.lat - lat) > 1e-8 || Math.abs(previous.lng - lng) > 1e-8) {
+          bearing = bearingBetween(previous, { lat, lng });
+          break;
+        }
+      }
+    }
+    ensurePlaybackMarker(lng, lat, bearing || 0);
+    if (playback.marker) {
+      playback.marker.setLngLat([lng, lat]);
+      if (bearing !== null) playback.marker.setRotation(bearing);
+    }
     $("#playback-time").textContent = new Date(currentTime).toLocaleString(undefined, {
       month: "short",
       day: "numeric",

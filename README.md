@@ -25,4 +25,4 @@ The workflow deliberately stages only the app assets, and the app uses relative 
 - Newer Google Maps timeline JSON files with `semanticSegments`, visits, activities, and timeline paths.
 - Multiple JSON files can be loaded and combined. Duplicate items are removed.
 
-Use the upload button or drop JSON files onto the page. Pick a date in the calendar to view that day, or select a start and end date to draw a multi-day route on the map. Timeline playback starts automatically; pause, scrub, or change its speed with the controls on the map. Nothing is saved after closing the tab or refreshing.
+Use the upload button or drop JSON files onto the page. Pick a date in the calendar to view that day, or select a start and end date to draw a multi-day route on the map. Timeline playback starts automatically, with a directional car marker following the route; pause, scrub, or change its speed with the controls on the map. Nothing is saved after closing the tab or refreshing.
