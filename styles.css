@@ -174,13 +174,18 @@ button.calendar-day:hover { background: #eef2ed; }
 .maplibregl-popup-content { border-radius: 4px; font-family: "DM Sans", sans-serif; font-size: 11px; line-height: 1.5; }
 .maplibregl-marker.place-marker { width: 13px; height: 13px; background: var(--terra); border: 2px solid white; border-radius: 50%; box-shadow: 0 0 0 1px var(--terra), 0 2px 5px rgba(0,0,0,.18); cursor: pointer; }
 .maplibregl-marker.record-marker { width: 7px; height: 7px; background: rgba(36,91,71,.72); border: 1px solid white; border-radius: 50%; cursor: pointer; }
-.maplibregl-marker.playback-marker { width: 38px; height: 38px; filter: drop-shadow(0 2px 3px rgba(20,43,30,.3)); }
+.maplibregl-marker.playback-marker { width: 46px; height: 46px; filter: drop-shadow(0 4px 4px rgba(20,43,30,.35)); }
 .playback-marker svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.playback-marker .vehicle-halo { fill: #fff; stroke: rgba(36,91,71,.35); stroke-width: 1; }
-.playback-marker .vehicle-body { fill: var(--green); stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
-.playback-marker .vehicle-window { fill: #dce9df; stroke: var(--green-dark); stroke-width: 1; stroke-linejoin: round; }
-.playback-marker .vehicle-wheel { fill: #25332a; }
-.playback-marker .vehicle-light { fill: #f6d77b; }
+.playback-marker .vehicle-shadow { fill: #18372b; opacity: .24; }
+.playback-marker .vehicle-wheel { fill: #243129; stroke: #111b15; stroke-width: .8; }
+.playback-marker .vehicle-body { fill: url(#vehicle-paint); stroke: #f7fbf8; stroke-width: 1.5; stroke-linejoin: round; }
+.playback-marker .vehicle-side { fill: url(#vehicle-side); }
+.playback-marker .vehicle-hood { fill: #91BDA5; stroke: #DCEBE1; stroke-width: .8; stroke-linejoin: round; }
+.playback-marker .vehicle-glass { fill: url(#vehicle-glass); stroke: #E9F3ED; stroke-width: 1; stroke-linejoin: round; }
+.playback-marker .vehicle-roof { fill: #37745A; stroke: #BFD6C9; stroke-width: 1; stroke-linejoin: round; }
+.playback-marker .vehicle-rear-glass { fill: url(#vehicle-glass); stroke: #E9F3ED; stroke-width: 1; stroke-linejoin: round; }
+.playback-marker .vehicle-light { fill: #FFE49A; stroke: #FFF8DE; stroke-width: .7; }
+.playback-marker .vehicle-highlight { fill: none; stroke: rgba(255,255,255,.6); stroke-width: .8; stroke-linecap: round; }
 
 @media (max-width: 900px) {
   .app-shell { padding: 0 4%; }

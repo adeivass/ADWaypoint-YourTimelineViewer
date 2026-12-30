@@ -951,7 +951,35 @@
     const element = document.createElement("div");
     element.className = "playback-marker";
     element.setAttribute("aria-label", "Animated timeline vehicle");
-    element.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" class="vehicle-halo"/><path d="M18 8h12c2.2 0 4.1 1.4 4.8 3.5L38 20v10l-3.2 7.5A5.2 5.2 0 0 1 30 41H18a5.2 5.2 0 0 1-4.8-3.5L10 30V20l3.2-8.5A5.2 5.2 0 0 1 18 8Z" class="vehicle-body"/><path d="m16 18 2-6h12l2 6v5H16v-5Zm0 9h16v6H16z" class="vehicle-window"/><path d="M10 18h4v7h-4zm24 0h4v7h-4zM10 28h4v6h-4zm24 0h4v6h-4z" class="vehicle-wheel"/><path d="M18 10h4v2h-4zm8 0h4v2h-4z" class="vehicle-light"/></svg>';
+    element.innerHTML = `
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="vehicle-paint" x1="12" y1="8" x2="51" y2="55" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#70A789"/>
+            <stop offset=".42" stop-color="#34745A"/>
+            <stop offset="1" stop-color="#173F32"/>
+          </linearGradient>
+          <linearGradient id="vehicle-glass" x1="20" y1="14" x2="44" y2="48" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#F3FAF6"/>
+            <stop offset=".5" stop-color="#B8D3C6"/>
+            <stop offset="1" stop-color="#789D8B"/>
+          </linearGradient>
+          <linearGradient id="vehicle-side" x1="13" y1="0" x2="30" y2="0" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#173F32"/>
+            <stop offset="1" stop-color="#498467"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="33" cy="35" rx="19" ry="25" class="vehicle-shadow"/>
+        <path d="m16 17-4-1-2 9 5 2m35-10 4 1 1 9-5 1M14 38l-4 1v9l6 1m34-11 5 1v9l-6 1" class="vehicle-wheel"/>
+        <path d="M21 7c-3 0-5 2-6 5l-4 12 3 22c0 2 2 4 4 5l10 7c2 2 5 2 7 0l10-7c2-1 4-3 4-5l3-22-4-12c-1-3-3-5-6-5H21Z" class="vehicle-body"/>
+        <path d="m16 15-4 10 3 20c0 2 2 4 4 5l8 6-2-16-1-24-3-10c-2 1-4 4-5 9Z" class="vehicle-side"/>
+        <path d="M17 14c1-4 3-5 6-5h2l2 5-3 7H14l3-7Z" class="vehicle-hood"/>
+        <path d="M19 22h26l-3 7H20l-1-7Z" class="vehicle-glass"/>
+        <path d="m20 31 2-1h20l2 2-1 7H21l-1-8Z" class="vehicle-roof"/>
+        <path d="M21 41h23l3 4-9 7H28l-9-7 2-4Z" class="vehicle-rear-glass"/>
+        <path d="m15 13 3-4 4-1-2 6h-6l1-1Zm31 0-3-4-4-1 2 6h6l-1-1Z" class="vehicle-light"/>
+        <path d="M22 12h2m17 0h2M21 45l7 6m14-6-7 6" class="vehicle-highlight"/>
+      </svg>`;
     state.playback.marker = new maplibregl.Marker({ element, anchor: "center" })
       .setLngLat([lng, lat])
       .setRotationAlignment("map")
