@@ -35,6 +35,10 @@
       durationMs: 10000,
       progress: 0,
       playing: false,
+      followCamera: false,
+      cameraZoom: null,
+      lastCameraAt: null,
+      lastCameraPosition: null,
     },
     geocoding: false,
     geocodeController: null,
@@ -1190,6 +1194,72 @@
     return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
   }
 
+  function distanceMeters(start, end) {
+    const radians = (degrees) => degrees * Math.PI / 180;
+    const latitudeDelta = radians(end.lat - start.lat);
+    const longitudeDelta = radians(end.lng - start.lng);
+    const latitude1 = radians(start.lat);
+    const latitude2 = radians(end.lat);
+    const haversine = Math.sin(latitudeDelta / 2) ** 2
+      + Math.cos(latitude1) * Math.cos(latitude2) * Math.sin(longitudeDelta / 2) ** 2;
+    const boundedHaversine = Math.min(1, Math.max(0, haversine));
+    return 6371000 * 2 * Math.atan2(Math.sqrt(boundedHaversine), Math.sqrt(1 - boundedHaversine));
+  }
+
+  function followPlaybackCamera(lat, lng, bearing) {
+    const playback = state.playback;
+    if (!state.map || !playback.followCamera) return;
+    const now = performance.now();
+    let targetZoom = 16.5;
+    if (playback.lastCameraPosition && playback.lastCameraAt !== null) {
+      const elapsed = Math.max(0.05, (now - playback.lastCameraAt) / 1000);
+      const speedKmh = distanceMeters(playback.lastCameraPosition, { lat, lng }) / elapsed * 3.6;
+      targetZoom = Math.max(11.5, 16.5 - Math.log2(1 + speedKmh / 80) * 1.6);
+    }
+    playback.cameraZoom = playback.cameraZoom == null
+      ? targetZoom
+      : playback.cameraZoom + (targetZoom - playback.cameraZoom) * 0.12;
+    playback.lastCameraAt = now;
+    playback.lastCameraPosition = { lat, lng };
+    state.map.jumpTo({
+      center: [lng, lat],
+      zoom: playback.cameraZoom,
+      pitch: 55,
+      bearing: bearing ?? state.map.getBearing(),
+    });
+  }
+
+  function fitPlaybackOverview() {
+    const playback = state.playback;
+    if (!state.map || !state.mapLoaded || !playback.track.length) return;
+    playback.followCamera = false;
+    playback.lastCameraAt = null;
+    playback.lastCameraPosition = null;
+    const bounds = new maplibregl.LngLatBounds();
+    for (const point of playback.track) bounds.extend([point.lng, point.lat]);
+    const southwest = bounds.getSouthWest();
+    const northeast = bounds.getNorthEast();
+    const isSingleLocation = Math.abs(southwest.lng - northeast.lng) < 1e-6
+      && Math.abs(southwest.lat - northeast.lat) < 1e-6;
+    if (isSingleLocation) {
+      state.map.easeTo({
+        center: [southwest.lng, southwest.lat],
+        zoom: 13,
+        pitch: 0,
+        bearing: 0,
+        duration: 1800,
+      });
+      return;
+    }
+    state.map.fitBounds(bounds, {
+      padding: 64,
+      maxZoom: 14,
+      pitch: 0,
+      bearing: 0,
+      duration: 1800,
+    });
+  }
+
   function updateAnimatedRoutes(currentTime, force = false) {
     const source = state.map?.getSource(state.viewMode === "range" ? "range-routes" : "timeline-path");
     if (!source) return;
@@ -1277,6 +1347,8 @@
       playback.marker.setLngLat([lng, lat]);
       if (bearing !== null) playback.marker.setRotation(bearing);
     }
+    if (playback.progress < 1) followPlaybackCamera(lat, lng, bearing);
+    else fitPlaybackOverview();
     updateAnimatedRoutes(currentTime, playback.progress >= 1);
     $("#playback-time").textContent = new Date(currentTime).toLocaleString(undefined, {
       month: "short",
@@ -1293,6 +1365,10 @@
     playback.frame = 0;
     playback.playing = false;
     playback.track = [];
+    playback.followCamera = false;
+    playback.cameraZoom = null;
+    playback.lastCameraAt = null;
+    playback.lastCameraPosition = null;
     if (reset) {
       playback.progress = 0;
       $("#playback-progress").value = "0";
@@ -1332,7 +1408,13 @@
       startPlayback(currentViewEvents());
       return;
     }
-    if (playback.progress >= 1) updatePlaybackPosition(0);
+    playback.followCamera = true;
+    if (playback.progress >= 1) {
+      playback.cameraZoom = null;
+      playback.lastCameraAt = null;
+      playback.lastCameraPosition = null;
+      updatePlaybackPosition(0);
+    }
     playback.startedProgress = playback.progress;
     playback.startedAt = performance.now();
     playback.playing = true;
@@ -1350,6 +1432,7 @@
       $("#playback-progress").disabled = true;
       return;
     }
+    playback.followCamera = true;
     $("#playback-toggle").disabled = false;
     $("#playback-progress").disabled = false;
     const spanDays = Math.max(1, (playback.track.at(-1).date - playback.track[0].date) / 86400000);
@@ -1401,7 +1484,10 @@
     pausePlayback();
     resumePlayback();
   });
-  $("#fit-map").addEventListener("click", () => drawMap());
+  $("#fit-map").addEventListener("click", () => {
+    if (state.playback.track.length) fitPlaybackOverview();
+    else drawMap();
+  });
   $("#clear-data").addEventListener("click", () => {
     state.geocodeController?.abort();
     state.geocodeController = null;
