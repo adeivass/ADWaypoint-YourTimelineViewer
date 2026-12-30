@@ -98,6 +98,15 @@
             <div><strong id="total-days">—</strong><span>days explored</span></div>
             <div><strong id="total-places">—</strong><span>places found</span></div>
           </div>
+          <section class="range-control" aria-labelledby="range-heading">
+            <p id="range-heading" class="range-heading">DRAW A DATE RANGE</p>
+            <div class="range-inputs">
+              <label>From<input id="range-start" type="date" aria-label="Range start date" /></label>
+              <label>To<input id="range-end" type="date" aria-label="Range end date" /></label>
+            </div>
+            <button id="draw-range" class="range-button" type="button">Draw range on map</button>
+            <button id="back-to-day" class="text-button range-reset hidden" type="button">Back to selected day</button>
+          </section>
           <div class="year-control">
             <label for="year-select">YEAR</label>
             <select id="year-select" aria-label="Filter by year"></select>
@@ -123,7 +132,7 @@
             <div id="map" role="application" aria-label="Map of timeline locations"></div>
             <div class="map-overlay-top">
               <div class="map-date">
-                <span class="date-kicker">YOUR DAY</span>
+                <span id="date-mode-label" class="date-kicker">YOUR DAY</span>
                 <strong id="selected-date">Select a day</strong>
                 <span id="selected-day-summary" class="date-subtitle">Choose a marked date to explore</span>
               </div>
@@ -137,7 +146,7 @@
           </div>
           <div class="day-details">
             <div class="day-heading">
-              <div><p class="eyebrow">THE DETAILS</p><h2 id="day-title">Select a day to begin</h2></div>
+              <div><p id="details-mode-label" class="eyebrow">THE DETAILS</p><h2 id="day-title">Select a day to begin</h2></div>
               <div id="day-count" class="day-count"></div>
             </div>
             <div id="events-list" class="events-list">

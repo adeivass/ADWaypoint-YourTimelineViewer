@@ -12,10 +12,16 @@
     events: [],
     days: new Map(),
     selectedDay: null,
+    viewMode: "day",
+    rangeStart: null,
+    rangeEnd: null,
     visibleMonth: null,
     map: null,
     mapLoaded: false,
     markers: [],
+    rangeClickHandler: null,
+    rangeMouseEnterHandler: null,
+    rangeMouseLeaveHandler: null,
     toastTimer: null,
   };
 
@@ -313,7 +319,7 @@
         if (latest) selectDay(latest);
       } else {
         renderCalendar();
-        renderDay();
+        renderCurrentView();
         drawMap();
       }
       const message = `${added.length.toLocaleString()} timeline items loaded${errors.length ? `; ${errors.length} file${errors.length === 1 ? "" : "s"} skipped` : ""}.`;
@@ -344,6 +350,15 @@
     $("#total-places").textContent = state.events.filter((event) => event.kind === "place").length.toLocaleString();
     const selected = state.selectedDay && state.days.has(state.selectedDay) ? state.selectedDay : [...state.days.keys()].sort().at(-1);
     state.visibleMonth = selected ? new Date(`${selected}T12:00:00`) : new Date();
+    const dates = [...state.days.keys()].sort();
+    if (dates.length) {
+      $("#range-start").min = dates[0];
+      $("#range-start").max = dates.at(-1);
+      $("#range-end").min = dates[0];
+      $("#range-end").max = dates.at(-1);
+      if (!$("#range-start").value) $("#range-start").value = selected;
+      if (!$("#range-end").value) $("#range-end").value = selected;
+    }
   }
 
   function showWorkspace() {
@@ -415,29 +430,70 @@
     const events = state.days.get(key) || [];
     const date = key ? new Date(`${key}T12:00:00`) : null;
     const formatted = date ? date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : "Select a day";
+    $("#date-mode-label").textContent = "YOUR DAY";
     $("#selected-date").textContent = date ? date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "Select a day";
+    $("#details-mode-label").textContent = "THE DETAILS";
     $("#day-title").textContent = formatted;
     const places = events.filter((event) => event.kind === "place").length;
     const movements = events.filter((event) => event.kind === "activity").length;
     const records = events.filter((event) => event.kind === "record").length;
     $("#selected-day-summary").textContent = `${places} place${places === 1 ? "" : "s"} · ${movements} movement${movements === 1 ? "" : "s"} · ${records} location point${records === 1 ? "" : "s"}`;
     $("#day-count").textContent = events.length ? `${events.length.toLocaleString()} items` : "";
+    renderEventRows(events);
+  }
+
+  function renderCurrentView() {
+    if (state.viewMode === "range") renderRangeDetails();
+    else renderDay();
+  }
+
+  function renderRangeDetails() {
+    const events = getRangeEvents();
+    const startDate = new Date(`${state.rangeStart}T12:00:00`);
+    const endDate = new Date(`${state.rangeEnd}T12:00:00`);
+    const dateOptions = { month: "short", day: "numeric", year: "numeric" };
+    const dateRange = `${startDate.toLocaleDateString(undefined, dateOptions)} – ${endDate.toLocaleDateString(undefined, dateOptions)}`;
+    const days = new Set(events.map((event) => dateKey(event.date))).size;
+    const places = events.filter((event) => event.kind === "place").length;
+    const movements = events.filter((event) => event.kind === "activity").length;
+    const records = events.filter((event) => event.kind === "record").length;
+    $("#date-mode-label").textContent = "DATE RANGE";
+    $("#selected-date").textContent = dateRange;
+    $("#selected-day-summary").textContent = `${days.toLocaleString()} days · ${places.toLocaleString()} places · ${movements.toLocaleString()} movements · ${records.toLocaleString()} points`;
+    $("#details-mode-label").textContent = "DATE RANGE DETAILS";
+    $("#day-title").textContent = dateRange;
+    $("#day-count").textContent = `${events.length.toLocaleString()} items`;
+    renderEventRows(events, true);
+  }
+
+  function renderEventRows(events, includeDate = false) {
     eventsList.replaceChildren();
     if (!events.length) {
       const empty = document.createElement("div");
       empty.className = "empty-day";
-      empty.textContent = "Choose a highlighted day in the calendar to see its places and movement.";
+      empty.textContent = includeDate
+        ? "No timeline items were found in this date range."
+        : "Choose a highlighted day in the calendar to see its places and movement.";
       eventsList.append(empty);
       return;
     }
-    const displayEvents = aggregateRecords(events);
-    for (const event of displayEvents) {
+    const displayEvents = aggregateRecords(events, includeDate);
+    const maxDisplayedEvents = includeDate ? 200 : displayEvents.length;
+    const visibleEvents = displayEvents.slice(0, maxDisplayedEvents);
+    for (const event of visibleEvents) {
       const row = document.createElement("article");
-      row.className = `timeline-event ${event.kind}`;
+      row.className = `timeline-event ${event.kind}${includeDate ? " range-event" : ""}`;
       const time = document.createElement("time");
       time.className = "event-time";
       time.dateTime = event.date.toISOString();
-      time.textContent = event.date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      if (includeDate) {
+        const day = document.createElement("span");
+        day.className = "event-date";
+        day.textContent = event.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" });
+        time.append(day, document.createTextNode(event.date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
+      } else {
+        time.textContent = event.date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      }
       const track = document.createElement("span");
       track.className = "event-track";
       const marker = document.createElement("span");
@@ -461,28 +517,41 @@
       row.append(time, track, copy, meta);
       eventsList.append(row);
     }
+    if (displayEvents.length > maxDisplayedEvents) {
+      const note = document.createElement("div");
+      note.className = "range-limit-note";
+      note.textContent = `Showing the first ${maxDisplayedEvents} events. The map includes the full selected range.`;
+      eventsList.append(note);
+    }
   }
 
-  function aggregateRecords(events) {
-    const sorted = events.slice().sort((a, b) => a.date - b.date);
+  function aggregateRecords(events, includeDate = false) {
     const result = [];
     let cluster = [];
     const flush = () => {
       if (!cluster.length) return;
       if (cluster.length > 2) {
+        const startTime = cluster[0].date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        const endTime = cluster.at(-1).date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        const startDate = includeDate
+          ? `${cluster[0].date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" })} · `
+          : "";
+        const endDate = includeDate
+          ? `${cluster.at(-1).date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" })} · `
+          : "";
         result.push({
           ...cluster[0],
           title: `${cluster.length} location records`,
-          subtitle: `From ${cluster[0].date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} to ${cluster.at(-1).date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`,
+          subtitle: `From ${startDate}${startTime} to ${endDate}${endTime}`,
           accuracy: null,
           clusterCount: cluster.length,
         });
       } else {
-        result.push(...cluster);
+        for (const event of cluster) result.push(event);
       }
       cluster = [];
     };
-    for (const event of sorted) {
+    for (const event of events) {
       if (event.kind === "record") cluster.push(event);
       else {
         flush();
@@ -491,6 +560,206 @@
     }
     flush();
     return result;
+  }
+
+  function getRangeEvents() {
+    if (!state.rangeStart || !state.rangeEnd) return [];
+    return state.events.filter((event) => {
+      const key = dateKey(event.date);
+      return key >= state.rangeStart && key <= state.rangeEnd;
+    });
+  }
+
+  function drawDateRange() {
+    const start = $("#range-start").value;
+    const end = $("#range-end").value;
+    if (!start || !end) {
+      showToast("Choose both a start and end date.");
+      return;
+    }
+    if (start > end) {
+      showToast("The start date must be on or before the end date.");
+      return;
+    }
+    const rangeEvents = state.events.filter((event) => {
+      const key = dateKey(event.date);
+      return key >= start && key <= end;
+    });
+    if (!rangeEvents.length) {
+      showToast("There are no timeline items in that date range.");
+      return;
+    }
+    state.viewMode = "range";
+    state.rangeStart = start;
+    state.rangeEnd = end;
+    $("#back-to-day").classList.remove("hidden");
+    renderCurrentView();
+    drawMap();
+  }
+
+  function returnToSelectedDay() {
+    state.viewMode = "day";
+    $("#back-to-day").classList.add("hidden");
+    renderCurrentView();
+    drawMap();
+  }
+
+  /*
+   * Build the map range from GeoJSON so long date ranges don't create thousands
+   * of individual DOM markers. Cap sampled raw points, while keeping all places
+   * and activity routes in the selected period.
+   */
+  function drawRangeMap(events) {
+    clearTimelineMapLayers();
+    const placeFeatures = [];
+    const recordFeatures = [];
+    const routeFeatures = [];
+    const records = events.filter((event) => event.kind === "record" && event.latlng);
+    const sampleStride = Math.max(1, Math.ceil(records.length / 5000));
+    let recordIndex = 0;
+    let recordRoute = [];
+    let recordRouteStart = null;
+    let previousRecordDate = null;
+    const bounds = new maplibregl.LngLatBounds();
+
+    const addRoute = (coordinates, title, date) => {
+      if (coordinates.length < 2) return;
+      routeFeatures.push({
+        type: "Feature",
+        properties: {
+          title,
+          time: date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
+        },
+        geometry: { type: "LineString", coordinates },
+      });
+      for (const coordinate of coordinates) bounds.extend(coordinate);
+    };
+    const flushRecordRoute = () => {
+      if (recordRoute.length > 1) addRoute(recordRoute, "Recorded locations", recordRouteStart);
+      recordRoute = [];
+      recordRouteStart = null;
+    };
+
+    for (const event of events) {
+      if (event.kind === "place" && event.latlng) {
+        placeFeatures.push({
+          type: "Feature",
+          properties: {
+            title: event.title,
+            time: event.date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
+          },
+          geometry: { type: "Point", coordinates: [event.latlng.lng, event.latlng.lat] },
+        });
+        bounds.extend([event.latlng.lng, event.latlng.lat]);
+      } else if (event.kind === "activity") {
+        const path = (event.path || []).filter(Boolean);
+        if (path.length > 1) {
+          addRoute(path.map((point) => [point.lng, point.lat]), event.title, event.date);
+        } else if (event.latlng) {
+          bounds.extend([event.latlng.lng, event.latlng.lat]);
+        }
+      }
+
+      if (event.kind !== "record" || !event.latlng) continue;
+      const coordinate = [event.latlng.lng, event.latlng.lat];
+      if (recordIndex % sampleStride === 0 || recordIndex === records.length - 1) {
+        recordFeatures.push({
+          type: "Feature",
+          properties: {
+            title: "Location recorded",
+            time: event.date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
+          },
+          geometry: { type: "Point", coordinates: coordinate },
+        });
+        bounds.extend(coordinate);
+      }
+      recordIndex += 1;
+      if (previousRecordDate && event.date - previousRecordDate > 30 * 60 * 1000) flushRecordRoute();
+      if (!recordRouteStart) recordRouteStart = event.date;
+      recordRoute.push(coordinate);
+      previousRecordDate = event.date;
+    }
+    flushRecordRoute();
+
+    const featureCollection = (features) => ({ type: "FeatureCollection", features });
+    state.map.addSource("range-places", { type: "geojson", data: featureCollection(placeFeatures) });
+    state.map.addLayer({
+      id: "range-places",
+      type: "circle",
+      source: "range-places",
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 3, 12, 6],
+        "circle-color": colors.terra,
+        "circle-stroke-color": "#fff",
+        "circle-stroke-width": 1.5,
+      },
+    });
+    state.map.addSource("range-records", { type: "geojson", data: featureCollection(recordFeatures) });
+    state.map.addLayer({
+      id: "range-records",
+      type: "circle",
+      source: "range-records",
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 1.5, 12, 3],
+        "circle-color": colors.green,
+        "circle-opacity": 0.6,
+        "circle-stroke-color": "#fff",
+        "circle-stroke-width": 0.5,
+      },
+    });
+    state.map.addSource("range-routes", { type: "geojson", data: featureCollection(routeFeatures) });
+    state.map.addLayer({
+      id: "range-routes",
+      type: "line",
+      source: "range-routes",
+      paint: {
+        "line-color": colors.green,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 2, 1.5, 12, 3],
+        "line-opacity": 0.7,
+        "line-dasharray": [2, 2],
+      },
+      layout: { "line-cap": "round", "line-join": "round" },
+    });
+    bindRangeMapPopups();
+    if (!bounds.isEmpty()) state.map.fitBounds(bounds, { padding: 48, maxZoom: 15 });
+  }
+
+  function bindRangeMapPopups() {
+    const showPopup = (event) => {
+      const feature = event.features?.[0];
+      if (!feature) return;
+      const popup = new maplibregl.Popup({ closeButton: true })
+        .setLngLat(event.lngLat)
+        .setHTML(`<strong>${escapeHtml(feature.properties.title)}</strong><br>${escapeHtml(feature.properties.time)}`)
+        .addTo(state.map);
+      return popup;
+    };
+    state.rangeClickHandler = showPopup;
+    state.rangeMouseEnterHandler = () => { state.map.getCanvas().style.cursor = "pointer"; };
+    state.rangeMouseLeaveHandler = () => { state.map.getCanvas().style.cursor = ""; };
+    for (const layer of ["range-places", "range-records", "range-routes"]) {
+      state.map.on("click", layer, showPopup);
+      state.map.on("mouseenter", layer, state.rangeMouseEnterHandler);
+      state.map.on("mouseleave", layer, state.rangeMouseLeaveHandler);
+    }
+  }
+
+  function clearTimelineMapLayers() {
+    if (!state.map) return;
+    for (const marker of state.markers) marker.remove();
+    state.markers = [];
+    for (const layer of ["range-places", "range-records", "range-routes"]) {
+      if (state.rangeClickHandler) state.map.off("click", layer, state.rangeClickHandler);
+      if (state.rangeMouseEnterHandler) state.map.off("mouseenter", layer, state.rangeMouseEnterHandler);
+      if (state.rangeMouseLeaveHandler) state.map.off("mouseleave", layer, state.rangeMouseLeaveHandler);
+      if (state.map.getLayer(layer)) state.map.removeLayer(layer);
+      if (state.map.getSource(layer)) state.map.removeSource(layer);
+    }
+    state.rangeClickHandler = null;
+    state.rangeMouseEnterHandler = null;
+    state.rangeMouseLeaveHandler = null;
+    if (state.map.getLayer("timeline-path")) state.map.removeLayer("timeline-path");
+    if (state.map.getSource("timeline-path")) state.map.removeSource("timeline-path");
   }
 
   function duration(start, end) {
@@ -503,10 +772,11 @@
 
   function drawMap() {
     if (!state.map || !state.mapLoaded) return;
-    for (const marker of state.markers) marker.remove();
-    state.markers = [];
-    if (state.map.getLayer("timeline-path")) state.map.removeLayer("timeline-path");
-    if (state.map.getSource("timeline-path")) state.map.removeSource("timeline-path");
+    if (state.viewMode === "range") {
+      drawRangeMap(getRangeEvents());
+      return;
+    }
+    clearTimelineMapLayers();
     const events = state.days.get(state.selectedDay) || [];
     const points = [];
     const records = events.filter((event) => event.kind === "record" && event.latlng);
@@ -590,10 +860,12 @@
   function selectDay(key) {
     if (!state.days.has(key)) return;
     state.selectedDay = key;
+    state.viewMode = "day";
+    $("#back-to-day").classList.add("hidden");
     state.visibleMonth = new Date(`${key}T12:00:00`);
     $("#year-select").value = key.slice(0, 4);
     renderCalendar();
-    renderDay();
+    renderCurrentView();
     drawMap();
   }
 
@@ -631,17 +903,22 @@
     }
     renderCalendar();
   });
+  $("#draw-range").addEventListener("click", drawDateRange);
+  $("#back-to-day").addEventListener("click", returnToSelectedDay);
   $("#fit-map").addEventListener("click", () => drawMap());
   $("#clear-data").addEventListener("click", () => {
     state.events = [];
     state.days.clear();
     state.selectedDay = null;
+    state.viewMode = "day";
+    state.rangeStart = null;
+    state.rangeEnd = null;
     workspace.classList.add("hidden");
     welcome.classList.remove("hidden");
-    for (const marker of state.markers) marker.remove();
-    state.markers = [];
-    if (state.map?.getLayer("timeline-path")) state.map.removeLayer("timeline-path");
-    if (state.map?.getSource("timeline-path")) state.map.removeSource("timeline-path");
+    $("#back-to-day").classList.add("hidden");
+    $("#range-start").value = "";
+    $("#range-end").value = "";
+    clearTimelineMapLayers();
     showToast("Timeline data cleared from this tab.");
   });
   let dragDepth = 0;
