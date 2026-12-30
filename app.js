@@ -8,6 +8,7 @@
   const calendar = $("#calendar");
   const eventsList = $("#events-list");
   const colors = { green: "#245b47", terra: "#c77954" };
+  const regionalPlaybackZoom = 6.5;
   const photonCacheKey = "adwaypoint-photon-cache-v1";
   const maxCityLookups = 30;
   const photonCache = new Map();
@@ -1194,10 +1195,9 @@
     }
 
     pausePlayback();
-    state.playback.followCamera = true;
-    state.playback.cameraZoom = null;
-    state.playback.lastCameraAt = null;
-    state.playback.lastCameraPosition = null;
+    resetPlaybackCamera();
+    state.playback.followCamera = $("#playback-animation").value !== "full-route";
+    if (!state.playback.followCamera) fitPlaybackOverview(0);
     updatePlaybackPosition(0);
     resumePlayback();
     let playbackFinishedAt = null;
@@ -1693,6 +1693,13 @@
     })?.zoom ?? null;
   }
 
+  function resetPlaybackCamera() {
+    const playback = state.playback;
+    playback.cameraZoom = null;
+    playback.lastCameraAt = null;
+    playback.lastCameraPosition = null;
+  }
+
   function followPlaybackCamera(lat, lng, bearing) {
     const playback = state.playback;
     if (!state.map || !playback.followCamera) return;
@@ -1716,12 +1723,21 @@
     });
   }
 
-  function fitPlaybackOverview() {
+  function followRegionalPlaybackCamera(lat, lng, bearing) {
+    const playback = state.playback;
+    if (!state.map || !playback.followCamera) return;
+    state.map.jumpTo({
+      center: [lng, lat],
+      zoom: regionalPlaybackZoom,
+      pitch: 55,
+      bearing: bearing ?? state.map.getBearing(),
+    });
+  }
+
+  function fitPlaybackOverview(duration = 1800) {
     const playback = state.playback;
     if (!state.map || !state.mapLoaded || !playback.track.length) return;
     playback.followCamera = false;
-    playback.lastCameraAt = null;
-    playback.lastCameraPosition = null;
     const bounds = playbackBounds();
     const southwest = bounds.getSouthWest();
     const northeast = bounds.getNorthEast();
@@ -1733,7 +1749,7 @@
         zoom: 13,
         pitch: 0,
         bearing: 0,
-        duration: 1800,
+        duration,
       });
       return;
     }
@@ -1742,7 +1758,7 @@
       maxZoom: 14,
       pitch: 0,
       bearing: 0,
-      duration: 1800,
+      duration,
     });
   }
 
@@ -1833,8 +1849,15 @@
       playback.marker.setLngLat([lng, lat]);
       if (bearing !== null) playback.marker.setRotation(bearing);
     }
-    if (playback.progress < 1) followPlaybackCamera(lat, lng, bearing);
-    else fitPlaybackOverview();
+    const animation = $("#playback-animation").value;
+    if (animation === "full-route") {
+      playback.followCamera = false;
+    } else if (playback.progress < 1) {
+      if (animation === "regional") followRegionalPlaybackCamera(lat, lng, bearing);
+      else followPlaybackCamera(lat, lng, bearing);
+    } else {
+      fitPlaybackOverview();
+    }
     updateAnimatedRoutes(currentTime, playback.progress >= 1);
     $("#playback-time").textContent = new Date(currentTime).toLocaleString(undefined, {
       month: "short",
@@ -1852,9 +1875,7 @@
     playback.playing = false;
     playback.track = [];
     playback.followCamera = false;
-    playback.cameraZoom = null;
-    playback.lastCameraAt = null;
-    playback.lastCameraPosition = null;
+    resetPlaybackCamera();
     if (reset) {
       playback.progress = 0;
       $("#playback-progress").value = "0";
@@ -1895,11 +1916,10 @@
       startPlayback(currentViewEvents());
       return;
     }
-    playback.followCamera = true;
+    playback.followCamera = $("#playback-animation").value !== "full-route";
     if (playback.progress >= 1) {
-      playback.cameraZoom = null;
-      playback.lastCameraAt = null;
-      playback.lastCameraPosition = null;
+      resetPlaybackCamera();
+      if (!playback.followCamera) fitPlaybackOverview(0);
       updatePlaybackPosition(0);
     }
     playback.startedProgress = playback.progress;
@@ -1920,7 +1940,8 @@
       updateCityLabelControl();
       return;
     }
-    playback.followCamera = true;
+    playback.followCamera = $("#playback-animation").value !== "full-route";
+    if (!playback.followCamera) fitPlaybackOverview(0);
     $("#playback-toggle").disabled = false;
     $("#playback-progress").disabled = false;
     const spanDays = Math.max(1, (playback.track.at(-1).date - playback.track[0].date) / 86400000);
@@ -1974,6 +1995,14 @@
     if (!state.playback.playing) return;
     pausePlayback();
     resumePlayback();
+  });
+  $("#playback-animation").addEventListener("change", () => {
+    const playback = state.playback;
+    resetPlaybackCamera();
+    playback.followCamera = $("#playback-animation").value !== "full-route";
+    if (!playback.track.length) return;
+    if (!playback.followCamera) fitPlaybackOverview(0);
+    updatePlaybackPosition(playback.progress);
   });
   $("#fit-map").addEventListener("click", () => {
     if (state.playback.track.length) fitPlaybackOverview();

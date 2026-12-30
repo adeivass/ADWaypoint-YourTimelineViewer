@@ -128,13 +128,23 @@
         </aside>
 
         <section class="main-panel">
-          <div class="map-toolbar" aria-label="Map format and export">
-            <label for="map-aspect">Map format</label>
-            <select id="map-aspect" aria-label="Map aspect ratio">
-              <option value="phone">Phone · 9:16</option>
-              <option value="square">Square · 1:1</option>
-              <option value="laptop" selected>Laptop · 16:9</option>
-            </select>
+          <div class="map-toolbar" aria-label="Map format, playback, and export">
+            <div class="map-toolbar-select-group">
+              <label for="map-aspect">Map format</label>
+              <select id="map-aspect" aria-label="Map aspect ratio">
+                <option value="phone">Phone · 9:16</option>
+                <option value="square">Square · 1:1</option>
+                <option value="laptop" selected>Laptop · 16:9</option>
+              </select>
+            </div>
+            <div class="map-toolbar-select-group">
+              <label for="playback-animation">Animation</label>
+              <select id="playback-animation" aria-label="Playback animation">
+                <option value="follow" selected>Follow car (dynamic zoom)</option>
+                <option value="regional">Regional view (states)</option>
+                <option value="full-route">Full route (fixed map)</option>
+              </select>
+            </div>
             <button id="export-map-png" class="map-export-button" type="button">Download PNG</button>
             <button id="record-map-webm" class="map-export-button" type="button" data-video-format="webm">Record WebM</button>
             <button id="record-map-mp4" class="map-export-button" type="button" data-video-format="mp4" hidden>Record MP4</button>
