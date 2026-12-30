@@ -68,6 +68,8 @@
     videoFrame: 0,
     discardVideo: false,
     carExportImagePromise: null,
+    carAvatarImage: null,
+    carAvatarDataUrl: null,
     toastTimer: null,
   };
 
@@ -440,7 +442,7 @@
         center: [0, 20],
         zoom: 2,
         attributionControl: false,
-        preserveDrawingBuffer: true,
+        canvasContextAttributes: { preserveDrawingBuffer: true },
       });
       state.map.addControl(new maplibregl.NavigationControl(), "bottom-right");
       state.map.once("load", () => {
@@ -1060,6 +1062,84 @@
     return state.carExportImagePromise;
   }
 
+  async function createCarAvatar(file) {
+    const sourceUrl = URL.createObjectURL(file);
+    const sourceImage = new Image();
+    try {
+      await new Promise((resolve, reject) => {
+        sourceImage.onload = resolve;
+        sourceImage.onerror = () => reject(new Error("Choose a supported image file."));
+        sourceImage.src = sourceUrl;
+      });
+    } finally {
+      URL.revokeObjectURL(sourceUrl);
+    }
+
+    const size = 128;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser could not prepare the avatar image.");
+
+    const cropSize = Math.min(sourceImage.naturalWidth, sourceImage.naturalHeight);
+    if (!cropSize) throw new Error("The selected image has no usable dimensions.");
+    context.beginPath();
+    context.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    context.clip();
+    context.drawImage(
+      sourceImage,
+      (sourceImage.naturalWidth - cropSize) / 2,
+      (sourceImage.naturalHeight - cropSize) / 2,
+      cropSize,
+      cropSize,
+      0,
+      0,
+      size,
+      size,
+    );
+
+    let dataUrl;
+    try {
+      dataUrl = canvas.toDataURL("image/png");
+    } catch (error) {
+      throw new Error(`The avatar image could not be processed: ${error.message}`);
+    }
+    const image = new Image();
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error("The cropped avatar could not be loaded."));
+      image.src = dataUrl;
+    });
+    return { image, dataUrl };
+  }
+
+  function updatePlaybackCarAvatar() {
+    const element = state.playback.marker?.getElement();
+    if (!element) return;
+    let avatar = element.querySelector(".playback-car-avatar");
+    if (!state.carAvatarDataUrl) {
+      avatar?.remove();
+      return;
+    }
+    if (!avatar) {
+      avatar = document.createElement("img");
+      avatar.className = "playback-car-avatar";
+      avatar.alt = "";
+      avatar.draggable = false;
+      element.append(avatar);
+    }
+    avatar.src = state.carAvatarDataUrl;
+  }
+
+  function clearCarAvatar() {
+    state.carAvatarImage = null;
+    state.carAvatarDataUrl = null;
+    updatePlaybackCarAvatar();
+    $("#upload-car-avatar").textContent = "Add driver avatar";
+    $("#clear-car-avatar").hidden = true;
+  }
+
   function wrapCanvasText(context, text, maxWidth) {
     const lines = [];
     let line = "";
@@ -1199,6 +1279,21 @@
       context.translate(position.x * scaleX, position.y * scaleY);
       context.rotate(rotation);
       context.drawImage(carImage, -size / 2, -size / 2, size, size);
+      if (state.carAvatarImage) {
+        const avatarSize = size * 0.34;
+        const avatarRadius = avatarSize / 2;
+        context.beginPath();
+        context.arc(0, 0, avatarRadius, 0, Math.PI * 2);
+        context.save();
+        context.clip();
+        context.drawImage(state.carAvatarImage, -avatarRadius, -avatarRadius, avatarSize, avatarSize);
+        context.restore();
+        context.beginPath();
+        context.arc(0, 0, avatarRadius, 0, Math.PI * 2);
+        context.lineWidth = Math.max(1, 1.5 * scaleX);
+        context.strokeStyle = "#fff";
+        context.stroke();
+      }
       context.restore();
     }
     if (includeStatsOverlay) drawRecordingStatsOverlay(exportCanvas);
@@ -1264,6 +1359,8 @@
       button.setAttribute("aria-label", active ? `Stop ${label} recording` : `Record ${label} video`);
     }
     $("#recording-stats-overlay").disabled = activeFormat !== null;
+    $("#upload-car-avatar").disabled = activeFormat !== null;
+    $("#clear-car-avatar").disabled = activeFormat !== null;
   }
 
   async function startMapVideoRecording(format) {
@@ -1472,6 +1569,7 @@
         "text-offset": [0, 0.2],
         "text-size": 12,
       },
+      maxzoom: 16,
       paint: {
         "text-color": "#245b47",
         "text-halo-color": "#fff",
@@ -1483,8 +1581,7 @@
   function updateCityLabelControl() {
     const button = $("#resolve-city-labels");
     if (!button) return;
-    const overviewZoom = playbackOverviewZoom();
-    const isRelevant = overviewZoom !== null && overviewZoom < 3;
+    const isRelevant = state.playback.track.length > 0;
     const points = sampleCityLookupPoints();
     const needsLookup = points.some((point) => {
       const key = photonKey(point);
@@ -1811,6 +1908,14 @@
         <path d="m15 13 3-4 4-1-2 6h-6l1-1Zm31 0-3-4-4-1 2 6h6l-1-1Z" class="vehicle-light"/>
         <path d="M22 12h2m17 0h2M21 45l7 6m14-6-7 6" class="vehicle-highlight"/>
       </svg>`;
+    if (state.carAvatarDataUrl) {
+      const avatar = document.createElement("img");
+      avatar.className = "playback-car-avatar";
+      avatar.alt = "";
+      avatar.draggable = false;
+      avatar.src = state.carAvatarDataUrl;
+      element.append(avatar);
+    }
     state.playback.marker = new maplibregl.Marker({ element, anchor: "center" })
       .setLngLat([lng, lat])
       .setRotationAlignment("map")
@@ -2183,6 +2288,25 @@
     else drawMap();
   });
   $("#map-aspect").addEventListener("change", resizeMapFrame);
+  $("#upload-car-avatar").addEventListener("click", () => $("#car-avatar-input").click());
+  $("#car-avatar-input").addEventListener("change", async (event) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    try {
+      const avatar = await createCarAvatar(file);
+      state.carAvatarImage = avatar.image;
+      state.carAvatarDataUrl = avatar.dataUrl;
+      updatePlaybackCarAvatar();
+      $("#upload-car-avatar").textContent = "Change avatar";
+      $("#clear-car-avatar").hidden = false;
+      showToast("Headshot cropped to a circular avatar and added to the car. It stays on this device.");
+    } catch (error) {
+      showToast(`Could not use that headshot: ${error.message}`);
+    }
+  });
+  $("#clear-car-avatar").addEventListener("click", clearCarAvatar);
   $("#export-map-png").addEventListener("click", () => {
     exportMapPng().catch((error) => showToast(`Could not export map image: ${error.message}`));
   });
@@ -2224,6 +2348,7 @@
     $("#back-to-day").classList.add("hidden");
     $("#range-start").value = "";
     $("#range-end").value = "";
+    clearCarAvatar();
     clearTimelineMapLayers();
     showToast(cacheClearError
       ? `Timeline data cleared, but cached Photon names could not be removed: ${cacheClearError.message}`
