@@ -20,6 +20,8 @@
     visibleMonth: null,
     map: null,
     mapLoaded: false,
+    routeFeatures: [],
+    routeUpdateAt: 0,
     markers: [],
     rangeClickHandler: null,
     rangeMouseEnterHandler: null,
@@ -398,7 +400,6 @@
         state.mapLoaded = true;
         $("#map-fallback").classList.add("hidden");
         drawMap();
-        updatePlaybackPosition(state.playback.progress);
       });
       state.map.on("error", () => {
         if (!state.mapLoaded) $("#map-fallback").classList.remove("hidden");
@@ -649,20 +650,22 @@
     let previousRecordDate = null;
     const bounds = new maplibregl.LngLatBounds();
 
-    const addRoute = (coordinates, title, date) => {
+    const addRoute = (coordinates, title, date, endDate = date) => {
       if (coordinates.length < 2) return;
       routeFeatures.push({
         type: "Feature",
         properties: {
           title,
           time: date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
+          startTime: date.getTime(),
+          endTime: endDate.getTime(),
         },
         geometry: { type: "LineString", coordinates },
       });
       for (const coordinate of coordinates) bounds.extend(coordinate);
     };
     const flushRecordRoute = () => {
-      if (recordRoute.length > 1) addRoute(recordRoute, "Recorded locations", recordRouteStart);
+      if (recordRoute.length > 1) addRoute(recordRoute, "Recorded locations", recordRouteStart, previousRecordDate);
       recordRoute = [];
       recordRouteStart = null;
     };
@@ -681,7 +684,7 @@
       } else if (event.kind === "activity") {
         const path = (event.path || []).filter(Boolean);
         if (path.length > 1) {
-          addRoute(path.map((point) => [point.lng, point.lat]), event.title, event.date);
+          addRoute(path.map((point) => [point.lng, point.lat]), event.title, event.date, event.end || event.date);
         } else if (event.latlng) {
           bounds.extend([event.latlng.lng, event.latlng.lat]);
         }
@@ -734,7 +737,9 @@
         "circle-stroke-width": 0.5,
       },
     });
-    state.map.addSource("range-routes", { type: "geojson", data: featureCollection(routeFeatures) });
+    state.routeFeatures = routeFeatures;
+    state.routeUpdateAt = 0;
+    state.map.addSource("range-routes", { type: "geojson", data: featureCollection([]) });
     state.map.addLayer({
       id: "range-routes",
       type: "line",
@@ -785,6 +790,8 @@
     state.rangeClickHandler = null;
     state.rangeMouseEnterHandler = null;
     state.rangeMouseLeaveHandler = null;
+    state.routeFeatures = [];
+    state.routeUpdateAt = 0;
     if (state.map.getLayer("timeline-path")) state.map.removeLayer("timeline-path");
     if (state.map.getSource("timeline-path")) state.map.removeSource("timeline-path");
   }
@@ -801,6 +808,7 @@
     if (!state.map || !state.mapLoaded) return;
     if (state.viewMode === "range") {
       drawRangeMap(getRangeEvents());
+      if (state.playback.track.length) updatePlaybackPosition(state.playback.progress);
       return;
     }
     clearTimelineMapLayers();
@@ -816,7 +824,10 @@
       if (path.length > 1) {
         paths.push({
           type: "Feature",
-          properties: {},
+          properties: {
+            startTime: event.date.getTime(),
+            endTime: (event.end || event.date).getTime(),
+          },
           geometry: { type: "LineString", coordinates: path.map((point) => [point.lng, point.lat]) },
         });
         points.push(...path);
@@ -825,9 +836,11 @@
       }
     }
     if (paths.length) {
+      state.routeFeatures = paths;
+      state.routeUpdateAt = 0;
       state.map.addSource("timeline-path", {
         type: "geojson",
-        data: { type: "FeatureCollection", features: paths },
+        data: { type: "FeatureCollection", features: [] },
       });
       state.map.addLayer({
         id: "timeline-path",
@@ -876,6 +889,7 @@
     } else {
       state.map.flyTo({ center: [0, 20], zoom: 2 });
     }
+    if (state.playback.track.length) updatePlaybackPosition(state.playback.progress);
   }
 
   function escapeHtml(value) {
@@ -1176,6 +1190,49 @@
     return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
   }
 
+  function updateAnimatedRoutes(currentTime, force = false) {
+    const source = state.map?.getSource(state.viewMode === "range" ? "range-routes" : "timeline-path");
+    if (!source) return;
+    const playback = state.playback;
+    const now = performance.now();
+    if (playback.playing && !force && now - state.routeUpdateAt < 60) return;
+    state.routeUpdateAt = now;
+
+    const features = [];
+    for (const feature of state.routeFeatures) {
+      const coordinates = feature.geometry.coordinates;
+      const startTime = feature.properties.startTime;
+      const endTime = feature.properties.endTime;
+      if (currentTime < startTime) continue;
+      if (currentTime >= endTime || endTime <= startTime) {
+        features.push(feature);
+        continue;
+      }
+
+      const progress = (currentTime - startTime) / (endTime - startTime);
+      const position = progress * (coordinates.length - 1);
+      if (position <= 0) continue;
+      const lastVisibleIndex = Math.floor(position);
+      const visibleCoordinates = coordinates.slice(0, lastVisibleIndex + 1);
+      const from = coordinates[lastVisibleIndex];
+      const to = coordinates[lastVisibleIndex + 1];
+      if (to && position > lastVisibleIndex) {
+        const fraction = position - lastVisibleIndex;
+        visibleCoordinates.push([
+          from[0] + (to[0] - from[0]) * fraction,
+          from[1] + (to[1] - from[1]) * fraction,
+        ]);
+      }
+      if (visibleCoordinates.length > 1) {
+        features.push({
+          ...feature,
+          geometry: { ...feature.geometry, coordinates: visibleCoordinates },
+        });
+      }
+    }
+    source.setData({ type: "FeatureCollection", features });
+  }
+
   function updatePlaybackPosition(progress) {
     const playback = state.playback;
     if (!playback.track.length) return;
@@ -1220,6 +1277,7 @@
       playback.marker.setLngLat([lng, lat]);
       if (bearing !== null) playback.marker.setRotation(bearing);
     }
+    updateAnimatedRoutes(currentTime, playback.progress >= 1);
     $("#playback-time").textContent = new Date(currentTime).toLocaleString(undefined, {
       month: "short",
       day: "numeric",
