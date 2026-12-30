@@ -10,6 +10,11 @@
   const colors = { green: "#245b47", terra: "#c77954" };
   const photonCacheKey = "adwaypoint-photon-cache-v1";
   const photonCache = new Map();
+  const mapAspectPresets = {
+    phone: { ratio: 9 / 16, width: 1080, height: 1920 },
+    square: { ratio: 1, width: 1080, height: 1080 },
+    laptop: { ratio: 16 / 9, width: 1920, height: 1080 },
+  };
   const state = {
     events: [],
     days: new Map(),
@@ -43,6 +48,10 @@
     geocoding: false,
     geocodeController: null,
     geocodeProgress: null,
+    videoRecorder: null,
+    videoFrame: 0,
+    discardVideo: false,
+    carExportImagePromise: null,
     toastTimer: null,
   };
 
@@ -388,9 +397,25 @@
     }
   }
 
+  function resizeMapFrame() {
+    const wrapper = $("#map-wrap");
+    const frame = $("#map-frame");
+    const preset = mapAspectPresets[$("#map-aspect").value];
+    const availableWidth = wrapper.clientWidth;
+    const availableHeight = wrapper.clientHeight;
+    if (!preset || !availableWidth || !availableHeight) return;
+    const width = Math.min(availableWidth, availableHeight * preset.ratio);
+    const height = width / preset.ratio;
+    frame.dataset.aspect = $("#map-aspect").value;
+    frame.style.width = `${width}px`;
+    frame.style.height = `${height}px`;
+    state.map?.resize();
+  }
+
   function showWorkspace() {
     welcome.classList.add("hidden");
     workspace.classList.remove("hidden");
+    resizeMapFrame();
     if (!state.map && window.maplibregl) {
       state.map = new maplibregl.Map({
         container: "map",
@@ -398,6 +423,7 @@
         center: [0, 20],
         zoom: 2,
         attributionControl: false,
+        preserveDrawingBuffer: true,
       });
       state.map.addControl(new maplibregl.NavigationControl(), "bottom-right");
       state.map.once("load", () => {
@@ -922,6 +948,255 @@
     toast.classList.remove("hidden");
     clearTimeout(state.toastTimer);
     state.toastTimer = setTimeout(() => toast.classList.add("hidden"), 5000);
+  }
+
+  function createExportCanvas() {
+    if (!state.map || !state.mapLoaded) throw new Error("The map is not ready yet.");
+    const preset = mapAspectPresets[$("#map-aspect").value];
+    if (!preset) throw new Error("Choose a supported map format.");
+    const canvas = document.createElement("canvas");
+    canvas.width = preset.width;
+    canvas.height = preset.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser could not create an export canvas.");
+    const bounds = state.map.getContainer().getBoundingClientRect();
+    if (!bounds.width || !bounds.height) throw new Error("The map has no visible size.");
+    return {
+      canvas,
+      context,
+      preset,
+      scaleX: canvas.width / bounds.width,
+      scaleY: canvas.height / bounds.height,
+    };
+  }
+
+  function getPlaybackCarImage() {
+    const svg = state.playback.marker?.getElement().querySelector("svg");
+    if (!svg) return Promise.resolve(null);
+    if (state.carExportImagePromise) return state.carExportImagePromise;
+
+    const clone = svg.cloneNode(true);
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", "64");
+    clone.setAttribute("height", "64");
+    const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+    style.textContent = `
+      .vehicle-shadow{fill:#18372b;opacity:.24}
+      .vehicle-wheel{fill:#243129;stroke:#111b15;stroke-width:.8}
+      .vehicle-body{fill:url(#vehicle-paint);stroke:#f7fbf8;stroke-width:1.5;stroke-linejoin:round}
+      .vehicle-side{fill:url(#vehicle-side)}
+      .vehicle-hood{fill:#91bda5;stroke:#dcebe1;stroke-width:.8;stroke-linejoin:round}
+      .vehicle-glass{fill:url(#vehicle-glass);stroke:#e9f3ed;stroke-width:1;stroke-linejoin:round}
+      .vehicle-roof{fill:#37745a;stroke:#bfd6c9;stroke-width:1;stroke-linejoin:round}
+      .vehicle-rear-glass{fill:url(#vehicle-glass);stroke:#e9f3ed;stroke-width:1;stroke-linejoin:round}
+      .vehicle-light{fill:#ffe49a;stroke:#fff8de;stroke-width:.7}
+      .vehicle-highlight{fill:none;stroke:rgba(255,255,255,.6);stroke-width:.8;stroke-linecap:round}
+    `;
+    clone.insertBefore(style, clone.firstChild);
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], {
+      type: "image/svg+xml;charset=utf-8",
+    }));
+    const image = new Image();
+    state.carExportImagePromise = new Promise((resolve, reject) => {
+      image.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(image);
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("The car icon could not be prepared for export."));
+      };
+      image.src = url;
+    });
+    return state.carExportImagePromise;
+  }
+
+  function paintExportFrame(exportCanvas, carImage) {
+    const { canvas, context, preset, scaleX, scaleY } = exportCanvas;
+    const mapCanvas = state.map.getCanvas();
+    context.fillStyle = "#e9eee7";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(mapCanvas, 0, 0, canvas.width, canvas.height);
+
+    for (const marker of state.markers) {
+      const element = marker.getElement();
+      const position = state.map.project(marker.getLngLat());
+      const x = position.x * scaleX;
+      const y = position.y * scaleY;
+      context.beginPath();
+      if (element.classList.contains("place-marker")) {
+        context.arc(x, y, 6.5 * scaleX, 0, Math.PI * 2);
+        context.fillStyle = colors.terra;
+        context.fill();
+        context.lineWidth = 2 * scaleX;
+        context.strokeStyle = "#fff";
+        context.stroke();
+      } else {
+        context.arc(x, y, 3.5 * scaleX, 0, Math.PI * 2);
+        context.fillStyle = "rgba(36,91,71,.72)";
+        context.fill();
+        context.lineWidth = scaleX;
+        context.strokeStyle = "#fff";
+        context.stroke();
+      }
+    }
+
+    if (carImage && state.playback.marker) {
+      const marker = state.playback.marker;
+      const position = state.map.project(marker.getLngLat());
+      const transform = getComputedStyle(marker.getElement()).transform;
+      const matrix = transform === "none" ? new DOMMatrixReadOnly() : new DOMMatrixReadOnly(transform);
+      const rotation = Math.atan2(matrix.b, matrix.a);
+      const size = 46 * Math.min(scaleX, scaleY);
+      context.save();
+      context.translate(position.x * scaleX, position.y * scaleY);
+      context.rotate(rotation);
+      context.drawImage(carImage, -size / 2, -size / 2, size, size);
+      context.restore();
+    }
+    return preset;
+  }
+
+  function canvasToBlob(canvas, type) {
+    return new Promise((resolve, reject) => {
+      try {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error("The browser could not create the image."));
+        }, type);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function exportMapPng() {
+    const exportCanvas = createExportCanvas();
+    const carImage = await getPlaybackCarImage();
+    const preset = paintExportFrame(exportCanvas, carImage);
+    const blob = await canvasToBlob(exportCanvas.canvas, "image/png");
+    const aspect = $("#map-aspect").value;
+    downloadBlob(blob, `adwaypoint-${aspect}-${preset.width}x${preset.height}.png`);
+    showToast("Map image downloaded. Export was created on this device.");
+  }
+
+  function stopMapVideoRecording({ discard = false, pausePlayback: pause = false } = {}) {
+    const recorder = state.videoRecorder;
+    if (!recorder) return;
+    if (discard) state.discardVideo = true;
+    if (pause && state.playback.playing) pausePlayback();
+    if (state.videoFrame) cancelAnimationFrame(state.videoFrame);
+    state.videoFrame = 0;
+    if (recorder.state === "recording") recorder.stop();
+  }
+
+  async function startMapVideoRecording() {
+    if (!state.playback.track.length) throw new Error("Load a timeline with mapped locations before recording.");
+    if (!state.map || !state.mapLoaded) throw new Error("The map is not ready yet.");
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+      throw new Error("WebM recording is not supported by this browser.");
+    }
+    const exportCanvas = createExportCanvas();
+    const carImage = await getPlaybackCarImage();
+    paintExportFrame(exportCanvas, carImage);
+    const stream = exportCanvas.canvas.captureStream(30);
+    let recorder;
+    try {
+      const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
+        .find((type) => MediaRecorder.isTypeSupported(type));
+      recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    } catch (error) {
+      stream.getTracks().forEach((track) => track.stop());
+      throw error;
+    }
+
+    const chunks = [];
+    state.videoRecorder = recorder;
+    state.discardVideo = false;
+    $("#record-map-video").textContent = "Stop recording";
+    $("#record-map-video").setAttribute("aria-label", "Stop WebM recording");
+    $("#map-aspect").disabled = true;
+    $("#export-map-png").disabled = true;
+    recorder.ondataavailable = (event) => {
+      if (event.data.size) chunks.push(event.data);
+    };
+    recorder.onerror = (event) => {
+      showToast(`Video recording failed: ${event.error?.message || "the browser could not capture the map."}`);
+      stopMapVideoRecording({ discard: true });
+    };
+    recorder.onstop = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      state.videoRecorder = null;
+      $("#record-map-video").textContent = "Record WebM";
+      $("#record-map-video").setAttribute("aria-label", "Record WebM video");
+      $("#map-aspect").disabled = false;
+      $("#export-map-png").disabled = false;
+      if (!state.discardVideo && chunks.length) {
+        const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+        const aspect = $("#map-aspect").value;
+        downloadBlob(blob, `adwaypoint-${aspect}-timeline.webm`);
+        showToast("Timeline video downloaded. Export was created on this device.");
+      } else if (!state.discardVideo) {
+        showToast("The browser did not produce any video data.");
+      }
+      state.discardVideo = false;
+    };
+    try {
+      recorder.start(250);
+    } catch (error) {
+      state.videoRecorder = null;
+      stream.getTracks().forEach((track) => track.stop());
+      $("#record-map-video").textContent = "Record WebM";
+      $("#record-map-video").setAttribute("aria-label", "Record WebM video");
+      $("#map-aspect").disabled = false;
+      $("#export-map-png").disabled = false;
+      throw error;
+    }
+
+    pausePlayback();
+    state.playback.followCamera = true;
+    state.playback.cameraZoom = null;
+    state.playback.lastCameraAt = null;
+    state.playback.lastCameraPosition = null;
+    updatePlaybackPosition(0);
+    resumePlayback();
+    let playbackFinishedAt = null;
+    let lastFrameAt = 0;
+    const drawFrame = (now) => {
+      if (state.videoRecorder !== recorder) return;
+      if (now - lastFrameAt >= 1000 / 30) {
+        lastFrameAt = now;
+        try {
+          paintExportFrame(exportCanvas, carImage);
+        } catch (error) {
+          showToast(`Video recording failed: ${error.message}`);
+          stopMapVideoRecording({ discard: true });
+          return;
+        }
+      }
+      if (state.playback.progress >= 1 && !state.playback.playing) {
+        playbackFinishedAt ??= performance.now();
+        if (performance.now() - playbackFinishedAt >= 2000) {
+          stopMapVideoRecording();
+          return;
+        }
+      } else {
+        playbackFinishedAt = null;
+      }
+      state.videoFrame = requestAnimationFrame(drawFrame);
+    };
+    state.videoFrame = requestAnimationFrame(drawFrame);
   }
 
   function photonKey(latlng) {
@@ -1488,7 +1763,19 @@
     if (state.playback.track.length) fitPlaybackOverview();
     else drawMap();
   });
+  $("#map-aspect").addEventListener("change", resizeMapFrame);
+  $("#export-map-png").addEventListener("click", () => {
+    exportMapPng().catch((error) => showToast(`Could not export map image: ${error.message}`));
+  });
+  $("#record-map-video").addEventListener("click", () => {
+    if (state.videoRecorder) {
+      stopMapVideoRecording({ pausePlayback: true });
+      return;
+    }
+    startMapVideoRecording().catch((error) => showToast(`Could not record map video: ${error.message}`));
+  });
   $("#clear-data").addEventListener("click", () => {
+    stopMapVideoRecording({ discard: true });
     state.geocodeController?.abort();
     state.geocodeController = null;
     state.geocoding = false;
@@ -1538,4 +1825,9 @@
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") $("#drop-overlay").classList.add("hidden");
   });
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(resizeMapFrame).observe($("#map-wrap"));
+  } else {
+    window.addEventListener("resize", resizeMapFrame);
+  }
 })();

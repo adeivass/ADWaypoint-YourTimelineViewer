@@ -118,7 +118,15 @@ button.calendar-day:hover { background: #eef2ed; }
 .text-button { border: 0; background: transparent; font-size: 9px; color: #929a93; cursor: pointer; }
 .text-button:hover { color: #a24f38; text-decoration: underline; }
 .main-panel { min-width: 0; display: flex; flex-direction: column; min-height: 0; }
-.map-wrap { flex: 1 1 56%; min-height: 340px; position: relative; background: #e9eee7; }
+.map-toolbar { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: #fff; }
+.map-toolbar label { color: #758078; font-size: 10px; }
+.map-toolbar select, .map-export-button { border: 1px solid var(--line); border-radius: 3px; background: #fff; color: var(--ink); padding: 6px 8px; font-size: 10px; }
+.map-toolbar select { cursor: pointer; }
+.map-export-button { color: var(--green); font-weight: 600; cursor: pointer; }
+.map-export-button:hover:not(:disabled) { background: var(--green-pale); }
+.map-export-button:disabled { cursor: wait; opacity: .6; }
+.map-wrap { flex: 1 1 56%; min-height: 340px; position: relative; background: #e1e8e1; }
+.map-frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); overflow: hidden; background: #e9eee7; box-shadow: 0 4px 22px rgba(39,59,47,.12); }
 #map { position: absolute; inset: 0; z-index: 1; }
 .map-overlay-top { position: absolute; z-index: 400; top: 20px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
 .map-date { display: flex; flex-direction: column; padding: 13px 17px; min-width: 205px; background: rgba(255,255,255,.95); border: 1px solid rgba(41, 67, 48, .07); box-shadow: 0 4px 18px rgba(39,59,47,.08); border-radius: 3px; }
@@ -126,6 +134,20 @@ button.calendar-day:hover { background: #eef2ed; }
 .map-date strong { font-family: "Playfair Display", Georgia, serif; font-size: 17px; font-weight: 500; margin-top: 4px; }
 .date-subtitle { color: #89938b; font-size: 9px; margin-top: 4px; }
 .map-control { width: 35px; height: 35px; border-radius: 3px; box-shadow: 0 3px 12px rgba(39,59,47,.08); pointer-events: auto; }
+.map-frame[data-aspect="phone"] .map-overlay-top { top: 10px; left: 10px; right: 10px; }
+.map-frame[data-aspect="phone"] .map-date { min-width: 0; max-width: calc(100% - 48px); padding: 9px 11px; }
+.map-frame[data-aspect="phone"] .map-date strong { font-size: 14px; }
+.map-frame[data-aspect="phone"] .date-subtitle { line-height: 1.35; }
+.map-frame[data-aspect="phone"] .map-control { width: 32px; height: 32px; }
+.map-frame[data-aspect="phone"] .map-legend { left: 10px; }
+.map-frame[data-aspect="phone"] .playback-bar { left: 6px; right: 6px; bottom: 64px; gap: 4px; padding: 4px; }
+.map-frame[data-aspect="phone"] .playback-button { padding: 5px 6px; font-size: 9px; }
+.map-frame[data-aspect="phone"] .playback-bar input[type="range"] { min-width: 18px; }
+.map-frame[data-aspect="phone"] .playback-time { min-width: 0; max-width: 46px; font-size: 8px; overflow: hidden; text-overflow: ellipsis; }
+.map-frame[data-aspect="phone"] .playback-speed-label { display: none; }
+.map-frame[data-aspect="phone"] .playback-speed { padding: 2px; font-size: 8px; }
+.map-frame[data-aspect="phone"] .maplibregl-ctrl-bottom-right { top: 64px; bottom: auto; }
+.map-frame[data-aspect="phone"] .map-attribution { left: 0; right: 0; padding: 2px 3px; font-size: 6px; line-height: 1.2; text-align: center; white-space: normal; }
 .map-legend { position: absolute; bottom: 26px; left: 20px; display: flex; align-items: center; gap: 7px; z-index: 400; padding: 9px 11px; color: #657168; background: rgba(255,255,255,.93); font-size: 9px; border-radius: 3px; box-shadow: 0 3px 12px rgba(39,59,47,.08); }
 .legend-place { width: 8px; height: 8px; background: var(--terra); border: 2px solid white; box-shadow: 0 0 0 1px var(--terra); border-radius: 50%; margin-left: 2px; }
 .legend-path { width: 16px; height: 2px; border-top: 2px dashed var(--green); margin-left: 6px; }
@@ -221,7 +243,9 @@ button.calendar-day:hover { background: #eef2ed; }
   .calendar-day { aspect-ratio: 1.25; }
   .calendar-legend { margin-top: 8px; }
   .sidebar-footer { margin-top: 13px; padding-top: 11px; }
+  .map-toolbar { flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px; }
   .map-wrap { flex: none; min-height: 390px; }
+  .map-legend { left: 10px; }
   .playback-bar { left: 10px; right: 76px; bottom: 61px; gap: 6px; padding: 6px; }
   .playback-time { min-width: 0; max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
   .playback-speed-label { display: none; }
