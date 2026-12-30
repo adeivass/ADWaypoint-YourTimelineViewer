@@ -8,12 +8,15 @@ Open `index.html` in a modern browser, or serve this directory with any static w
 
 ## Publish with GitHub Pages
 
-1. Push these files to a GitHub repository.
-2. In the repository, open **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**.
-4. Choose your branch and `/ (root)`, then save.
+This project uses GitHub Actions to publish only `index.html`, `app.js`, and `styles.css`. Timeline JSON files are ignored by Git and are not included in the Pages artifact.
 
-The app uses relative asset paths and can be hosted at a project-page URL.
+1. Push the app files to the repository's `main` branch. Do not force-add or commit your personal Timeline exports.
+2. In the repository, open **Settings → Pages**.
+3. Under **Build and deployment → Source**, choose **GitHub Actions**.
+4. The workflow deploys on each push to `main`. If your default branch has another name, update the branch in `.github/workflows/pages.yml`.
+5. Once the **Deploy ADWaypoint to GitHub Pages** workflow succeeds, open the URL shown under **Settings → Pages**.
+
+The workflow deliberately stages only the app assets, and the app uses relative paths so it works at a project-page URL.
 
 ## Supported exports
 

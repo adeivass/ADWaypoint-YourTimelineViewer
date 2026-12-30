@@ -1,0 +1,2 @@
+# Google Timeline exports contain private location history and are not app assets.
+*.json
