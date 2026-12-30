@@ -158,7 +158,11 @@
           <div class="day-details">
             <div class="day-heading">
               <div><p id="details-mode-label" class="eyebrow">THE DETAILS</p><h2 id="day-title">Select a day to begin</h2></div>
-              <div id="day-count" class="day-count"></div>
+              <div class="day-actions">
+                <div id="day-count" class="day-count"></div>
+                <button id="resolve-places" class="geocode-button hidden" type="button">Find missing place names</button>
+                <span id="geocode-note" class="geocode-note hidden">Up to 50 lookups per click, one per second. Selected coordinates are sent to <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a>; results are cached in this browser.</span>
+              </div>
             </div>
             <div id="events-list" class="events-list">
               <div class="empty-day">Choose a highlighted day in the calendar to see its places and movement.</div>
@@ -171,7 +175,7 @@
       <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
       <footer class="site-footer">
         <span>Made for the roads you remember.</span>
-        <span>Timeline files stay on your device. Fonts and map assets load from public services.</span>
+        <span>Timeline files stay on your device. Optional place-name searches send selected coordinates to Photon.</span>
       </footer>
     </main>
     <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js" crossorigin=""></script>

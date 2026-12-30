@@ -1,6 +1,8 @@
 # ADWaypoint — Your Timeline Viewer
 
-A static, browser-based viewer for Google Maps Timeline exports. Timeline files are parsed locally and are never uploaded. The app loads its map library and fonts from public CDNs and fetches map data from [OpenFreeMap](https://openfreemap.org/), using OpenStreetMap data; these services receive ordinary asset and map requests from your browser, but not the uploaded timeline file.
+A static, browser-based viewer for Google Maps Timeline exports. Timeline files are parsed locally and are never uploaded. The app loads its map library and fonts from public CDNs and fetches map data from [OpenFreeMap](https://openfreemap.org/), using OpenStreetMap data. If you explicitly choose to find missing place names, the selected visit coordinates are sent to [Photon](https://photon.komoot.io/) for reverse geocoding; results are cached in your browser.
+
+Photon's server software is licensed under Apache-2.0 (not MIT); the public API has separate fair-use terms and no availability guarantee. Photon uses OpenStreetMap data, which is licensed under ODbL. The app limits lookups to 50 unique places per click and sends no more than one request per second.
 
 ## Run locally
 
@@ -25,4 +27,4 @@ The workflow deliberately stages only the app assets, and the app uses relative 
 - Newer Google Maps timeline JSON files with `semanticSegments`, visits, activities, and timeline paths.
 - Multiple JSON files can be loaded and combined. Duplicate items are removed.
 
-Use the upload button or drop JSON files onto the page. Pick a date in the calendar to view that day, or select a start and end date to draw a multi-day route on the map. Timeline playback starts automatically, with a directional car marker following the route; pause, scrub, or change its speed with the controls on the map. Nothing is saved after closing the tab or refreshing.
+Use the upload button or drop JSON files onto the page. Pick a date in the calendar to view that day, or select a start and end date to draw a multi-day route on the map. Timeline playback starts automatically, with a directional car marker following the route; pause, scrub, or change its speed with the controls on the map. Imported timeline data is cleared when you close or refresh the tab; optional Photon results remain cached in this browser until you use **Clear data**.

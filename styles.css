@@ -143,7 +143,13 @@ button.calendar-day:hover { background: #eef2ed; }
 .day-heading { display: flex; align-items: end; justify-content: space-between; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
 .day-heading .eyebrow { font-size: 8px; }
 .day-heading h2 { font-family: "Playfair Display", Georgia, serif; font-size: 20px; font-weight: 500; margin: 4px 0 0; }
+.day-actions { display: flex; flex-direction: column; align-items: end; gap: 7px; }
 .day-count { color: #8a948b; font-size: 9px; padding-bottom: 2px; }
+.geocode-button { border: 1px solid #c9d8cd; border-radius: 3px; background: #f5f8f5; color: var(--green); padding: 7px 10px; font-size: 10px; font-weight: 600; cursor: pointer; }
+.geocode-button:hover:not(:disabled) { background: var(--green-pale); }
+.geocode-button:disabled { cursor: wait; opacity: .65; }
+.geocode-note { max-width: 340px; color: #879188; font-size: 9px; line-height: 1.4; text-align: right; }
+.geocode-note a { color: var(--green); }
 .events-list { display: flex; flex-direction: column; }
 .empty-day { padding: 25px 0; color: #8b958d; font-size: 11px; text-align: center; }
 .timeline-event { display: grid; grid-template-columns: 55px 17px minmax(0, 1fr) auto; gap: 10px; min-height: 59px; align-items: start; padding: 13px 0; border-bottom: 1px solid #f0f2ef; }
@@ -221,6 +227,9 @@ button.calendar-day:hover { background: #eef2ed; }
   .playback-speed-label { display: none; }
   .playback-speed { padding: 3px 2px; }
   .day-details { flex: none; max-height: 450px; padding: 17px; }
+  .day-heading { align-items: start; gap: 10px; }
+  .day-actions { max-width: 48%; }
+  .geocode-note { max-width: 230px; }
   .site-footer { gap: 10px; align-items: flex-start; flex-direction: column; justify-content: center; padding: 11px 0; }
 }
 @media (prefers-reduced-motion: reduce) {

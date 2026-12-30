@@ -8,6 +8,8 @@
   const calendar = $("#calendar");
   const eventsList = $("#events-list");
   const colors = { green: "#245b47", terra: "#c77954" };
+  const photonCacheKey = "adwaypoint-photon-cache-v1";
+  const photonCache = new Map();
   const state = {
     events: [],
     days: new Map(),
@@ -32,6 +34,9 @@
       progress: 0,
       playing: false,
     },
+    geocoding: false,
+    geocodeController: null,
+    geocodeProgress: null,
     toastTimer: null,
   };
 
@@ -129,7 +134,7 @@
     return coordinates(raw) || geoString(raw);
   }
 
-  function toEvent({ kind, date, end, latlng, title, subtitle = "", accuracy = null, source = "" }) {
+  function toEvent({ kind, date, end, latlng, title, subtitle = "", accuracy = null, source = "", needsGeocoding = false }) {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) return null;
     return {
       kind,
@@ -140,6 +145,7 @@
       subtitle: String(subtitle || "").trim(),
       accuracy: accuracy != null && accuracy !== "" && Number.isFinite(Number(accuracy)) ? Number(accuracy) : null,
       source,
+      needsGeocoding,
     };
   }
 
@@ -181,6 +187,7 @@
           title: loc.name || loc.address || "Place visit",
           subtitle: [loc.name && loc.address, visit.location?.placeId && `Place ID ${visit.location.placeId}`].filter(Boolean).join(" · "),
           source: "visit",
+          needsGeocoding: !loc.name && !loc.address,
         });
         if (event) events.push(event);
       }
@@ -239,6 +246,7 @@
             ? formatPlaceType(candidate.semanticType)
             : "",
           source: "visit",
+          needsGeocoding: !(candidate.placeName || visit.placeName),
         });
         if (event) events.push(event);
       }
@@ -322,6 +330,7 @@
     }
     if (added.length) {
       state.events = deduplicate(state.events.concat(added));
+      applyPhotonCacheToEvents(state.events);
       buildDays();
       showWorkspace();
       if (!state.selectedDay || !state.days.has(state.selectedDay)) {
@@ -452,6 +461,7 @@
     const records = events.filter((event) => event.kind === "record").length;
     $("#selected-day-summary").textContent = `${places} place${places === 1 ? "" : "s"} · ${movements} movement${movements === 1 ? "" : "s"} · ${records} location point${records === 1 ? "" : "s"}`;
     $("#day-count").textContent = events.length ? `${events.length.toLocaleString()} items` : "";
+    updateGeocodeControl(events);
     renderEventRows(events);
   }
 
@@ -476,6 +486,7 @@
     $("#details-mode-label").textContent = "DATE RANGE DETAILS";
     $("#day-title").textContent = dateRange;
     $("#day-count").textContent = `${events.length.toLocaleString()} items`;
+    updateGeocodeControl(events);
     renderEventRows(events, true);
   }
 
@@ -895,6 +906,173 @@
     state.toastTimer = setTimeout(() => toast.classList.add("hidden"), 5000);
   }
 
+  function photonKey(latlng) {
+    return `${latlng.lat.toFixed(5)},${latlng.lng.toFixed(5)}`;
+  }
+
+  function applyPhotonResult(event, result) {
+    event.needsGeocoding = false;
+    if (!result) return;
+    event.title = result.title;
+    event.subtitle = result.subtitle;
+  }
+
+  function applyPhotonCacheToEvents(events) {
+    for (const event of events) {
+      if (event.kind !== "place" || !event.needsGeocoding || !event.latlng) continue;
+      const key = photonKey(event.latlng);
+      if (photonCache.has(key)) applyPhotonResult(event, photonCache.get(key));
+    }
+  }
+
+  function updateGeocodeControl(events) {
+    const button = $("#resolve-places");
+    const note = $("#geocode-note");
+    const keys = new Set();
+    for (const event of events) {
+      if (event.kind === "place" && event.needsGeocoding && event.latlng) {
+        const key = photonKey(event.latlng);
+        if (!photonCache.has(key)) keys.add(key);
+      }
+    }
+    button.classList.toggle("hidden", !keys.size);
+    note.classList.toggle("hidden", !keys.size);
+    button.disabled = state.geocoding;
+    if (state.geocoding && state.geocodeProgress) {
+      button.textContent = `Looking up ${state.geocodeProgress.completed}/${state.geocodeProgress.total}…`;
+    } else {
+      const count = Math.min(keys.size, 50);
+      button.textContent = `Find missing place names (${count}${keys.size > count ? "+" : ""})`;
+    }
+  }
+
+  function loadPhotonCache() {
+    try {
+      const saved = localStorage.getItem(photonCacheKey);
+      if (!saved) return;
+      const entries = JSON.parse(saved);
+      if (!Array.isArray(entries)) throw new Error("saved data has an invalid format");
+      for (const entry of entries) {
+        if (!Array.isArray(entry) || entry.length !== 2) continue;
+        const [key, value] = entry;
+        if (typeof key !== "string" || (value !== null && (!value || typeof value.title !== "string"))) continue;
+        photonCache.set(key, value);
+      }
+    } catch (error) {
+      showToast(`Could not load saved Photon place names: ${error.message}`);
+    }
+  }
+
+  function savePhotonCache() {
+    try {
+      localStorage.setItem(photonCacheKey, JSON.stringify([...photonCache]));
+      return null;
+    } catch (error) {
+      return error;
+    }
+  }
+
+  function formatPhotonResult(feature) {
+    const properties = feature?.properties;
+    if (!properties) return null;
+    const street = [properties.housenumber || properties.house_number, properties.street].filter(Boolean).join(" ");
+    const choices = [
+      properties.name,
+      street,
+      properties.neighbourhood,
+      properties.suburb,
+      properties.district,
+      properties.city,
+      properties.county,
+      properties.state,
+      properties.country,
+    ].map((value) => typeof value === "string" ? value.trim() : "").filter(Boolean);
+    const title = choices[0];
+    if (!title) return null;
+    const subtitle = [...new Set(choices.slice(1).filter((value) => value.toLowerCase() !== title.toLowerCase()))]
+      .slice(0, 3)
+      .join(" · ");
+    return { title, subtitle };
+  }
+
+  async function lookupPhoton(latlng, signal) {
+    const params = new URLSearchParams({
+      lat: String(latlng.lat),
+      lon: String(latlng.lng),
+      limit: "1",
+      lang: navigator.language.split("-")[0] || "en",
+    });
+    const response = await fetch(`https://photon.komoot.io/reverse?${params}`, {
+      headers: { Accept: "application/geo+json" },
+      signal,
+    });
+    if (!response.ok) throw new Error(`Photon returned HTTP ${response.status}`);
+    const data = await response.json();
+    return formatPhotonResult(data.features?.[0]);
+  }
+
+  async function resolvePlaceNames() {
+    if (state.geocoding) return;
+    const candidates = new Map();
+    for (const event of currentViewEvents()) {
+      if (event.kind !== "place" || !event.needsGeocoding || !event.latlng) continue;
+      const key = photonKey(event.latlng);
+      if (!photonCache.has(key) && !candidates.has(key)) candidates.set(key, event.latlng);
+    }
+    const batch = [...candidates.entries()].slice(0, 50);
+    if (!batch.length) {
+      updateGeocodeControl(currentViewEvents());
+      return;
+    }
+
+    const controller = new AbortController();
+    state.geocoding = true;
+    state.geocodeController = controller;
+    state.geocodeProgress = { completed: 0, total: batch.length };
+    updateGeocodeControl(currentViewEvents());
+    let resolved = 0;
+    let notFound = 0;
+    let failed = 0;
+    let firstError = "";
+    let lastRequestAt = 0;
+    try {
+      for (const [key, latlng] of batch) {
+        if (controller.signal.aborted) break;
+        const wait = Math.max(0, 1000 - (Date.now() - lastRequestAt));
+        if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+        if (controller.signal.aborted) break;
+        lastRequestAt = Date.now();
+        try {
+          const result = await lookupPhoton(latlng, controller.signal);
+          photonCache.set(key, result);
+          if (result) resolved += 1;
+          else notFound += 1;
+        } catch (error) {
+          if (controller.signal.aborted) break;
+          failed += 1;
+          if (!firstError) firstError = error.message;
+        }
+        state.geocodeProgress.completed += 1;
+        updateGeocodeControl(currentViewEvents());
+      }
+      if (controller.signal.aborted) return;
+      applyPhotonCacheToEvents(state.events);
+      buildDays();
+      renderCurrentView();
+      drawMap();
+      const cacheError = savePhotonCache();
+      const summary = `${resolved} place names found${notFound ? `, ${notFound} not found` : ""}${failed ? `, ${failed} lookup${failed === 1 ? "" : "s"} failed (${firstError})` : ""}.`;
+      showToast(cacheError
+        ? `${summary} Names are available for this session, but the browser could not save its local cache: ${cacheError.message}`
+        : `${summary} Place names are cached in this browser.`);
+    } finally {
+      state.geocoding = false;
+      state.geocodeController = null;
+      state.geocodeProgress = null;
+      updateGeocodeControl(currentViewEvents());
+    }
+  }
+
   function currentViewEvents() {
     return state.viewMode === "range" ? getRangeEvents() : state.days.get(state.selectedDay) || [];
   }
@@ -1122,6 +1300,7 @@
     resumePlayback();
   }
 
+  loadPhotonCache();
   input.addEventListener("change", (event) => {
     if (event.target.files?.length) readFiles([...event.target.files]);
     input.value = "";
@@ -1150,6 +1329,7 @@
   });
   $("#draw-range").addEventListener("click", drawDateRange);
   $("#back-to-day").addEventListener("click", returnToSelectedDay);
+  $("#resolve-places").addEventListener("click", resolvePlaceNames);
   $("#playback-toggle").addEventListener("click", () => {
     if (state.playback.playing) pausePlayback();
     else resumePlayback();
@@ -1165,6 +1345,17 @@
   });
   $("#fit-map").addEventListener("click", () => drawMap());
   $("#clear-data").addEventListener("click", () => {
+    state.geocodeController?.abort();
+    state.geocodeController = null;
+    state.geocoding = false;
+    state.geocodeProgress = null;
+    photonCache.clear();
+    let cacheClearError = null;
+    try {
+      localStorage.removeItem(photonCacheKey);
+    } catch (error) {
+      cacheClearError = error;
+    }
     stopPlayback(true);
     state.events = [];
     state.days.clear();
@@ -1178,7 +1369,9 @@
     $("#range-start").value = "";
     $("#range-end").value = "";
     clearTimelineMapLayers();
-    showToast("Timeline data cleared from this tab.");
+    showToast(cacheClearError
+      ? `Timeline data cleared, but cached Photon names could not be removed: ${cacheClearError.message}`
+      : "Timeline data and cached Photon names cleared from this browser.");
   });
   let dragDepth = 0;
   window.addEventListener("dragenter", (event) => {
