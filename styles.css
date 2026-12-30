@@ -124,6 +124,8 @@ button.calendar-day:hover { background: #eef2ed; }
 .map-toolbar select, .map-export-button { border: 1px solid var(--line); border-radius: 3px; background: #fff; color: var(--ink); padding: 6px 8px; font-size: 10px; }
 .map-toolbar select { cursor: pointer; }
 #playback-animation { max-width: 205px; }
+.recording-overlay-toggle { display: flex; align-items: center; gap: 5px; color: #758078; font-size: 10px; white-space: nowrap; cursor: pointer; }
+.recording-overlay-toggle input { margin: 0; accent-color: var(--green); }
 .map-export-button { color: var(--green); font-weight: 600; cursor: pointer; }
 .map-export-button:hover:not(:disabled) { background: var(--green-pale); }
 .map-export-button:disabled { cursor: wait; opacity: .6; }

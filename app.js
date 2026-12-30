@@ -53,6 +53,11 @@
       cameraZoom: null,
       lastCameraAt: null,
       lastCameraPosition: null,
+      summaryEvents: [],
+      summaryCursor: 0,
+      summaryDayKeys: new Set(),
+      summaryCounts: { days: 0, places: 0, movements: 0, points: 0 },
+      summaryTime: Number.NEGATIVE_INFINITY,
     },
     geocoding: false,
     geocodeMode: null,
@@ -1055,7 +1060,104 @@
     return state.carExportImagePromise;
   }
 
-  function paintExportFrame(exportCanvas, carImage) {
+  function wrapCanvasText(context, text, maxWidth) {
+    const lines = [];
+    let line = "";
+    for (const word of text.split(/\s+/)) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && context.measureText(candidate).width > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = candidate;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function drawRecordingStatsOverlay(exportCanvas) {
+    const { context, preset, scaleX, scaleY } = exportCanvas;
+    const isPhone = $("#map-aspect").value === "phone";
+    const marginX = (isPhone ? 10 : 20) * scaleX;
+    const marginY = (isPhone ? 10 : 20) * scaleY;
+    const paddingX = (isPhone ? 11 : 17) * scaleX;
+    const paddingY = (isPhone ? 9 : 13) * scaleY;
+    const kickerSize = 8 * scaleX;
+    const titleSize = (isPhone ? 14 : 17) * scaleX;
+    const summarySize = 9 * scaleX;
+    const maxCardWidth = preset.width - marginX * 2 - 48 * scaleX;
+    const maxTextWidth = maxCardWidth - paddingX * 2;
+    const kicker = $("#date-mode-label").textContent.trim();
+    const title = $("#selected-date").textContent.trim();
+    const summary = $("#selected-day-summary").textContent.trim();
+
+    context.save();
+    context.font = `700 ${kickerSize}px sans-serif`;
+    const kickerWidth = context.measureText(kicker).width;
+    context.font = `500 ${titleSize}px Georgia, serif`;
+    const titleLines = wrapCanvasText(context, title, maxTextWidth);
+    context.font = `400 ${summarySize}px sans-serif`;
+    const summaryLines = wrapCanvasText(context, summary, maxTextWidth);
+    const contentWidth = Math.max(
+      kickerWidth,
+      ...titleLines.map((line) => context.measureText(line).width),
+      ...summaryLines.map((line) => context.measureText(line).width),
+    );
+    const cardWidth = Math.min(maxCardWidth, Math.max(205 * scaleX, contentWidth + paddingX * 2));
+    const kickerLineHeight = kickerSize * 1.4;
+    const titleLineHeight = titleSize * 1.2;
+    const summaryLineHeight = summarySize * 1.5;
+    const cardHeight = paddingY * 2 + kickerLineHeight + 5 * scaleY
+      + titleLines.length * titleLineHeight + 5 * scaleY
+      + summaryLines.length * summaryLineHeight;
+
+    context.beginPath();
+    context.moveTo(marginX + 3 * scaleX, marginY);
+    context.lineTo(marginX + cardWidth - 3 * scaleX, marginY);
+    context.quadraticCurveTo(marginX + cardWidth, marginY, marginX + cardWidth, marginY + 3 * scaleY);
+    context.lineTo(marginX + cardWidth, marginY + cardHeight - 3 * scaleY);
+    context.quadraticCurveTo(marginX + cardWidth, marginY + cardHeight, marginX + cardWidth - 3 * scaleX, marginY + cardHeight);
+    context.lineTo(marginX + 3 * scaleX, marginY + cardHeight);
+    context.quadraticCurveTo(marginX, marginY + cardHeight, marginX, marginY + cardHeight - 3 * scaleY);
+    context.lineTo(marginX, marginY + 3 * scaleY);
+    context.quadraticCurveTo(marginX, marginY, marginX + 3 * scaleX, marginY);
+    context.closePath();
+    context.shadowColor = "rgba(39,59,47,.12)";
+    context.shadowBlur = 18 * scaleX;
+    context.shadowOffsetY = 4 * scaleY;
+    context.fillStyle = "rgba(255,255,255,.96)";
+    context.fill();
+    context.shadowColor = "transparent";
+    context.shadowBlur = 0;
+    context.shadowOffsetY = 0;
+    context.strokeStyle = "rgba(41,67,48,.08)";
+    context.lineWidth = Math.max(1, scaleX);
+    context.stroke();
+
+    let textY = marginY + paddingY;
+    context.textBaseline = "top";
+    context.fillStyle = "#8e9990";
+    context.font = `700 ${kickerSize}px sans-serif`;
+    context.fillText(kicker, marginX + paddingX, textY);
+    textY += kickerLineHeight + 5 * scaleY;
+    context.fillStyle = "#243129";
+    context.font = `500 ${titleSize}px Georgia, serif`;
+    for (const line of titleLines) {
+      context.fillText(line, marginX + paddingX, textY);
+      textY += titleLineHeight;
+    }
+    textY += 5 * scaleY;
+    context.fillStyle = "#89938b";
+    context.font = `400 ${summarySize}px sans-serif`;
+    for (const line of summaryLines) {
+      context.fillText(line, marginX + paddingX, textY);
+      textY += summaryLineHeight;
+    }
+    context.restore();
+  }
+
+  function paintExportFrame(exportCanvas, carImage, includeStatsOverlay = false) {
     const { canvas, context, preset, scaleX, scaleY } = exportCanvas;
     const mapCanvas = state.map.getCanvas();
     context.fillStyle = "#e9eee7";
@@ -1099,6 +1201,7 @@
       context.drawImage(carImage, -size / 2, -size / 2, size, size);
       context.restore();
     }
+    if (includeStatsOverlay) drawRecordingStatsOverlay(exportCanvas);
     return preset;
   }
 
@@ -1160,6 +1263,7 @@
       button.textContent = active ? "Stop recording" : `Record ${label}`;
       button.setAttribute("aria-label", active ? `Stop ${label} recording` : `Record ${label} video`);
     }
+    $("#recording-stats-overlay").disabled = activeFormat !== null;
   }
 
   async function startMapVideoRecording(format) {
@@ -1167,9 +1271,10 @@
     if (!state.map || !state.mapLoaded) throw new Error("The map is not ready yet.");
     const mimeType = getVideoMimeType(format);
     if (!mimeType) throw new Error(`${videoFormatLabels[format]} recording is not supported by this browser.`);
+    const includeStatsOverlay = $("#recording-stats-overlay").checked;
     const exportCanvas = createExportCanvas();
     const carImage = await getPlaybackCarImage();
-    paintExportFrame(exportCanvas, carImage);
+    paintExportFrame(exportCanvas, carImage, includeStatsOverlay);
     const stream = exportCanvas.canvas.captureStream(30);
     let recorder;
     try {
@@ -1227,6 +1332,7 @@
     state.playback.followCamera = $("#playback-animation").value !== "full-route";
     if (!state.playback.followCamera) fitPlaybackOverview(0);
     updatePlaybackPosition(0);
+    paintExportFrame(exportCanvas, carImage, includeStatsOverlay);
     resumePlayback();
     let playbackFinishedAt = null;
     let lastFrameAt = 0;
@@ -1235,7 +1341,7 @@
       if (now - lastFrameAt >= 1000 / 30) {
         lastFrameAt = now;
         try {
-          paintExportFrame(exportCanvas, carImage);
+          paintExportFrame(exportCanvas, carImage, includeStatsOverlay);
         } catch (error) {
           showToast(`Video recording failed: ${error.message}`);
           stopMapVideoRecording({ discard: true });
@@ -1588,6 +1694,42 @@
     return state.viewMode === "range" ? getRangeEvents() : state.days.get(state.selectedDay) || [];
   }
 
+  function resetPlaybackSummary(events) {
+    const playback = state.playback;
+    playback.summaryEvents = events;
+    playback.summaryCursor = 0;
+    playback.summaryDayKeys.clear();
+    playback.summaryCounts = { days: 0, places: 0, movements: 0, points: 0 };
+    playback.summaryTime = Number.NEGATIVE_INFINITY;
+  }
+
+  function updatePlaybackSummary(currentTime, complete = false) {
+    const playback = state.playback;
+    if (currentTime < playback.summaryTime) resetPlaybackSummary(playback.summaryEvents);
+    while (
+      playback.summaryCursor < playback.summaryEvents.length
+      && (complete || playback.summaryEvents[playback.summaryCursor].date.getTime() <= currentTime)
+    ) {
+      const event = playback.summaryEvents[playback.summaryCursor];
+      const day = dateKey(event.date);
+      if (!playback.summaryDayKeys.has(day)) {
+        playback.summaryDayKeys.add(day);
+        playback.summaryCounts.days += 1;
+      }
+      if (event.kind === "place") playback.summaryCounts.places += 1;
+      else if (event.kind === "activity") playback.summaryCounts.movements += 1;
+      else if (event.kind === "record") playback.summaryCounts.points += 1;
+      playback.summaryCursor += 1;
+    }
+    playback.summaryTime = currentTime;
+    const { days, places, movements, points } = playback.summaryCounts;
+    if (state.viewMode === "range") {
+      $("#selected-day-summary").textContent = `${days.toLocaleString()} day${days === 1 ? "" : "s"} · ${places.toLocaleString()} place${places === 1 ? "" : "s"} · ${movements.toLocaleString()} movement${movements === 1 ? "" : "s"} · ${points.toLocaleString()} point${points === 1 ? "" : "s"}`;
+    } else {
+      $("#selected-day-summary").textContent = `${places.toLocaleString()} place${places === 1 ? "" : "s"} · ${movements.toLocaleString()} movement${movements === 1 ? "" : "s"} · ${points.toLocaleString()} location point${points === 1 ? "" : "s"}`;
+    }
+  }
+
   function createPlaybackTrack(events) {
     const track = [];
     for (const event of events) {
@@ -1842,6 +1984,7 @@
     const first = playback.track[0];
     const last = playback.track.at(-1);
     const currentTime = first.date.getTime() + (last.date.getTime() - first.date.getTime()) * playback.progress;
+    updatePlaybackSummary(currentTime, playback.progress >= 1);
     updateTimelineMarkers(currentTime, playback.progress >= 1);
     let low = 0;
     let high = playback.track.length - 1;
@@ -1905,6 +2048,7 @@
     playback.track = [];
     playback.followCamera = false;
     resetPlaybackCamera();
+    resetPlaybackSummary([]);
     if (reset) {
       playback.progress = 0;
       $("#playback-progress").value = "0";
@@ -1961,6 +2105,7 @@
   function startPlayback(events) {
     stopPlayback(true);
     const playback = state.playback;
+    resetPlaybackSummary(events);
     playback.track = createPlaybackTrack(events);
     if (!playback.track.length) {
       $("#playback-time").textContent = "No mapped locations";
