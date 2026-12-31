@@ -1346,13 +1346,13 @@
     const isPhone = $("#map-aspect").value === "phone";
     const theme = exportThemes[$("#export-theme").value] || exportThemes.minimal;
     const marginX = isPhone ? preset.width * 0.07 : 20 * scaleX;
-    const marginY = isPhone ? preset.height * 0.15 : 20 * scaleY;
+    const marginY = isPhone ? preset.height * 0.19 : 20 * scaleY;
     const paddingX = (isPhone ? 17 : 17) * scaleX;
     const paddingY = (isPhone ? 12 : 13) * scaleY;
     const kickerSize = 8 * scaleX;
     const titleSize = (isPhone ? 14 : 17) * scaleX;
     const summarySize = 9 * scaleX;
-    const safeRight = isPhone ? preset.width * 0.15 : marginX;
+    const safeRight = isPhone ? preset.width * 0.22 : marginX;
     const maxCardWidth = preset.width - marginX - safeRight;
     const maxTextWidth = maxCardWidth - paddingX * 2;
     const kicker = state.recapActive
@@ -1495,7 +1495,7 @@
     const width = textWidth + paddingX * 2;
     const height = fontSize + paddingY * 2;
     const x = isPhone ? preset.width * 0.07 : preset.width - width - 20 * scaleX;
-    const y = isPhone ? preset.height * 0.73 : preset.height - height - 19 * scaleY;
+    const y = isPhone ? preset.height * 0.72 : preset.height - height - 19 * scaleY;
     context.fillStyle = theme.watermark;
     context.fillRect(x, y, width, height);
     context.fillStyle = theme.muted;
@@ -1619,15 +1619,16 @@
     const { blob, filename } = state.lastExport;
     if (typeof navigator.share === "function" && typeof File === "function") {
       const file = new File([blob], filename, { type: blob.type });
-      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-        try {
+      try {
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: "My trip with ADWaypoint", text: socialCaption() });
           return;
-        } catch (error) {
-          if (error.name === "AbortError") return;
-          showToast(`Could not share the export: ${error.message}`);
-          return;
         }
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        downloadBlob(blob, filename);
+        showToast(`Could not share the export, so it was downloaded again: ${error.message}`);
+        return;
       }
     }
     downloadBlob(blob, filename);
