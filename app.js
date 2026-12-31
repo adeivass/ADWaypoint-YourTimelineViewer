@@ -17,6 +17,11 @@
     square: { ratio: 1, width: 1080, height: 1080 },
     laptop: { ratio: 16 / 9, width: 1920, height: 1080 },
   };
+  const isMobileBrowser =
+    navigator.userAgentData?.mobile ||
+    /Android|iPhone|iPad|iPod|Mobile|IEMobile|Windows Phone/i.test(navigator.userAgent) ||
+    window.matchMedia("(max-width: 767px)").matches;
+  $("#map-aspect").value = isMobileBrowser ? "phone" : "laptop";
   const videoMimeTypes = {
     webm: ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"],
     mp4: ["video/mp4;codecs=avc1.42E01E", "video/mp4"],
