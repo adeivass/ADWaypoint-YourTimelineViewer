@@ -16,7 +16,7 @@
       href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css"
       crossorigin=""
     />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=mobile-layout-20261230" />
   </head>
   <body>
     <main class="app-shell">
@@ -209,7 +209,14 @@
       <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
       <footer class="site-footer">
         <span>Made for the roads you remember.</span>
-        <span>Timeline files stay on your device. Optional place-name searches send selected coordinates to Photon.</span>
+        <span>Developed by Arularasan Deivassigamani.</span>
+        <details class="privacy-terms">
+          <summary>Privacy &amp; terms</summary>
+          <div class="privacy-terms-copy">
+            <p><strong>Privacy:</strong> Timeline JSON files and headshots are processed in your browser and are not uploaded to an ADWaypoint server. Map tiles, map styles, fonts, and app libraries are requested from their providers and may receive standard connection data such as your IP address. If you choose a place-name or city-name lookup, the selected coordinates are sent to Photon. Lookup results may be cached in this browser; use <strong>Clear data</strong> to remove the app's local timeline and lookup data.</p>
+            <p><strong>Terms:</strong> ADWaypoint is provided free of charge and “as is,” without warranties to the extent permitted by law. It is a viewer, not a backup service; keep your own copies of original timeline exports and verify important information independently. To the extent permitted by law, the developer is not responsible for loss or damage arising from use of the app. Nothing here limits rights or liabilities that cannot legally be excluded. Third-party services are subject to their own terms and privacy policies.</p>
+          </div>
+        </details>
       </footer>
     </main>
     <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js" crossorigin=""></script>

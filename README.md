@@ -2,6 +2,8 @@
 
 A static, browser-based viewer for Google Maps Timeline exports. Timeline files are parsed locally and are never uploaded. The app loads its map library and fonts from public CDNs and fetches map data from [OpenFreeMap](https://openfreemap.org/), using OpenStreetMap data. If you explicitly choose to find missing place names or add city labels, selected visit coordinates or up to 30 sampled route coordinates are sent to [Photon](https://photon.komoot.io/) for reverse geocoding; results are cached in your browser.
 
+The app's **Privacy & terms** notice is also available in the page footer. In brief, timeline files and headshots are processed in the browser, while map/font/library providers receive ordinary network requests and Photon receives coordinates only when a user explicitly starts a lookup. The app is provided free and “as is,” is not a backup service, and does not limit rights or liabilities that cannot legally be excluded.
+
 Photon's server software is licensed under Apache-2.0 (not MIT); the public API has separate fair-use terms and no availability guarantee. Photon uses OpenStreetMap data, which is licensed under ODbL. The app limits lookups to 50 unique places per click and sends no more than one request per second.
 
 
