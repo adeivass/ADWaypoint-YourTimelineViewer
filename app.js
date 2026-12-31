@@ -826,9 +826,9 @@
     return `Every road I took in ${year}: ${distance} ${unit}, ${stats.days} days explored, ${stats.places} places found. 🗺️ #ADWaypoint #YearInReview`;
   }
 
-  function drawDateRange(isRecap = false) {
-    const start = $("#range-start").value;
-    const end = $("#range-end").value;
+  function drawDateRange(isRecap = false, startOverride = null, endOverride = null) {
+    const start = startOverride || $("#range-start").value;
+    const end = endOverride || $("#range-end").value;
     if (!start || !end) {
       showToast("Choose both a start and end date.");
       return;
@@ -849,6 +849,8 @@
     state.recapActive = isRecap;
     state.rangeStart = start;
     state.rangeEnd = end;
+    $("#range-start").value = start;
+    $("#range-end").value = end;
     $("#back-to-day").classList.remove("hidden");
     renderCurrentView();
     drawMap();
@@ -2600,13 +2602,29 @@
   $("#year-recap").addEventListener("click", () => {
     const years = [...new Set([...state.days.keys()].map((key) => key.slice(0, 4)))].sort();
     const year = years.at(-1);
-    if (!year) return;
+    if (!year) {
+      showToast("Load a timeline with dates before creating a year recap.");
+      return;
+    }
     state.visibleMonth = new Date(Number(year), 0, 1);
     $("#year-select").value = year;
-    $("#range-start").value = `${year}-01-01`;
-    $("#range-end").value = `${year}-12-31`;
+    const yearStart = `${year}-01-01`;
+    const yearEnd = `${year}-12-31`;
+    const minDate = $("#range-start").min;
+    const maxDate = $("#range-end").max;
+    for (const selector of ["#range-start", "#range-end"]) {
+      const input = $(selector);
+      input.min = minDate && minDate < yearStart ? minDate : yearStart;
+      input.max = maxDate && maxDate > yearEnd ? maxDate : yearEnd;
+    }
     renderCalendar();
-    drawDateRange(true);
+    drawDateRange(true, yearStart, yearEnd);
+    if (state.recapActive) {
+      showToast(`${year} recap ready. The full year and its stats are selected.`);
+      if (window.matchMedia("(max-width: 1024px)").matches) {
+        requestAnimationFrame(() => $("#recap-stats").scrollIntoView({ behavior: "smooth", block: "center" }));
+      }
+    }
   });
   $("#try-demo").addEventListener("click", loadDemoTrip);
   $("#retry-map").addEventListener("click", retryMap);
