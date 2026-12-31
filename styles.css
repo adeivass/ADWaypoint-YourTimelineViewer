@@ -284,7 +284,7 @@ button.calendar-day:hover { background: #eef2ed; }
   .welcome { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); padding-top: 38px; }
   .hero-art { min-height: 520px; }
   h1 { letter-spacing: -3.5px; }
-  .workspace:not(.hidden) { height: auto; min-height: 0; display: flex; flex-direction: column; }
+  .workspace:not(.hidden) { height: auto; min-height: 0; max-height: none; display: flex; flex-direction: column; }
   .sidebar { flex: 0 0 auto; min-height: 0; overflow-y: visible; border-right: 0; border-bottom: 1px solid var(--line); padding: 20px; }
   .calendar-grid { flex: 0 0 auto; }
   .calendar-day { height: clamp(36px, 5vw, 48px); aspect-ratio: auto; }
