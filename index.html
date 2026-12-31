@@ -6,9 +6,23 @@
     <meta name="theme-color" content="#f6f7f4" />
     <meta
       name="description"
-      content="Rediscover your journeys with ADWaypoint. Explore your Google Maps Timeline privately—your files stay on your device."
+      content="Drop in your Google Timeline export to replay your year on a map and export 9:16 Reels. 100% private in your browser."
     />
-    <title>ADWaypoint — Your Timeline Viewer</title>
+    <meta name="title" content="ADWaypoint — Turn Your Google Timeline Into a Shareable Road Trip Video" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://adeivass.github.io/ADWaypoint-YourTimelineViewer/" />
+    <meta property="og:title" content="ADWaypoint — Turn Your Google Timeline Into a Shareable Road Trip Video" />
+    <meta property="og:description" content="Replay your travels on an animated map and export 9:16 videos for Reels &amp; Stories. 100% private in your browser." />
+    <meta property="og:image" content="https://adeivass.github.io/ADWaypoint-YourTimelineViewer/og-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="An animated coastal route preview inside a phone frame. Everywhere you've been." />
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://adeivass.github.io/ADWaypoint-YourTimelineViewer/" />
+    <meta property="twitter:title" content="ADWaypoint — Replay Your Google Timeline" />
+    <meta property="twitter:description" content="Turn your Google Timeline export into shareable 9:16 road trip videos. 100% private in your browser." />
+    <meta property="twitter:image" content="https://adeivass.github.io/ADWaypoint-YourTimelineViewer/og-preview.png" />
+    <title>ADWaypoint — Turn Your Google Timeline Into a Shareable Road Trip Video</title>
     <link rel="preconnect" href="https://unpkg.com" />
     <link rel="preconnect" href="https://tiles.openfreemap.org" />
     <link
@@ -16,7 +30,7 @@
       href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css"
       crossorigin=""
     />
-    <link rel="stylesheet" href="styles.css?v=mobile-layout-20261230-3" />
+    <link rel="stylesheet" href="styles.css?v=social-share-20261230-1" />
   </head>
   <body>
     <main class="app-shell">
@@ -41,46 +55,62 @@
           <p class="eyebrow"><span class="eyebrow-line"></span> YOUR JOURNEY, YOURS ALONE</p>
           <h1>Everywhere<br />you’ve <em>been.</em></h1>
           <p class="hero-subtitle">
-            Revisit the places and paths that make up your story. Drop in a Google
-            Timeline export to get started.
+            Turn your Google Timeline into an animated trip. Preview it instantly, then make a private 9:16 video to share.
           </p>
-          <label class="upload-button" for="file-input">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3m0 0L6.5 6.5M10 3l3.5 3.5M4 12.5v3A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-3" /></svg>
-            Choose timeline files
-          </label>
-          <p class="upload-hint">JSON files · You can select multiple files at once</p>
-          <details class="export-help">
-            <summary>How do I export my timeline?</summary>
-            <p>In <a href="https://takeout.google.com/" target="_blank" rel="noreferrer">Google Takeout</a>, select Location History (Timeline), download the export, then extract and choose its JSON files here. You can also export from Google Maps Timeline settings on your phone.</p>
+          <div class="hero-ctas">
+            <label class="upload-button" for="file-input">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3m0 0L6.5 6.5M10 3l3.5 3.5M4 12.5v3A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-3" /></svg>
+              Choose timeline files
+            </label>
+            <button id="try-demo" class="demo-button" type="button">Try Demo Trip <span aria-hidden="true">→</span></button>
+          </div>
+          <p class="upload-hint">Your files stay on this device. Select multiple JSON files or try the sample trip.</p>
+          <div class="export-guide" aria-label="Three steps to export your Google Timeline">
+            <p class="export-guide-title">GET YOUR TIMELINE IN 3 STEPS</p>
+            <ol class="export-steps">
+              <li><span>1</span><strong>Open Google Maps</strong><small>Tap your profile</small></li>
+              <li><span>2</span><strong>Open Your Timeline</strong><small>Tap settings ⋮</small></li>
+              <li><span>3</span><strong>Export your data</strong><small>Upload the JSON here</small></li>
+            </ol>
+          </div>
+          <details class="technical-details">
+            <summary>Supported formats &amp; privacy details</summary>
+            <div class="technical-copy">
+              <p>Supports Google Maps Timeline exports, Google Takeout records, Records.json, Semantic Location History, and multiple JSON files. For Takeout, select Location History (Timeline), download the archive, extract it, then choose its JSON files here.</p>
+              <p>Timeline files and headshots are processed locally and never uploaded. Map tiles, fonts, and libraries come from their providers. Place or city lookups are optional: selected coordinates are sent to Photon, cached in this browser, and limited to 50 places or 30 route points per request, no faster than one per second.</p>
+              <p><a href="https://takeout.google.com/" target="_blank" rel="noreferrer">Open Google Takeout</a> · <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon service</a></p>
+            </div>
           </details>
           <div class="privacy-detail">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8V6a4.5 4.5 0 0 1 9 0v2m-10 0h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Zm5.5 4v2" /></svg>
-            Your files are read on this device and never uploaded.
+            Private by design · your timeline is never uploaded.
           </div>
         </div>
         <div class="hero-art" aria-hidden="true">
-          <div class="art-topline"><span>FIELD NOTES&nbsp; / &nbsp;01</span><span>37°46'49.8"N</span></div>
-          <svg class="route-art" viewBox="0 0 590 520" fill="none">
-            <path class="contour contour-one" d="M-24 180C54 127 102 168 156 130s99-97 185-77 94 77 174 36 120-13 147 9"/>
-            <path class="contour contour-two" d="M-31 212c86-52 126-16 183-57s99-95 184-76 93 77 174 37 120-14 147 8"/>
-            <path class="contour contour-three" d="M-38 244c94-50 127-12 186-55s100-93 182-75 92 77 174 38 121-15 148 7"/>
-            <path class="contour contour-four" d="M-46 277c103-49 128-9 190-54s100-91 181-74 91 78 174 39 122-16 149 6"/>
-            <path class="route-shadow" d="M97 394c18-44 67-37 70-80s-44-57-16-96 75 2 89-40 45-67 94-45 34 83 81 92 63-11 91-66"/>
-            <path class="route-line" d="M97 394c18-44 67-37 70-80s-44-57-16-96 75 2 89-40 45-67 94-45 34 83 81 92 63-11 91-66"/>
-            <circle cx="97" cy="394" r="10" fill="#F6F7F4" stroke="#245B47" stroke-width="3"/>
-            <circle cx="506" cy="159" r="11" fill="#C77954"/>
-            <circle cx="506" cy="159" r="4" fill="#F6F7F4"/>
-            <circle cx="240" cy="178" r="5" fill="#245B47"/>
-            <circle cx="421" cy="224" r="5" fill="#245B47"/>
-          </svg>
-          <div class="art-card">
-            <div class="art-card-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s6-4.8 6-9.3a6 6 0 1 0-12 0C4 12.2 10 17 10 17Z"/><circle cx="10" cy="7.7" r="2"/></svg></div>
-            <div><span class="art-card-label">A little further</span><strong>Somewhere new</strong></div>
-            <span class="art-card-time">10:42 AM</span>
+          <div class="phone-frame">
+            <div class="phone-screen">
+              <div class="phone-status"><span>ADWAYPOINT&nbsp; / &nbsp;FIELD NOTES</span><span>37°46'49.8"N · 122°25'09.8"W</span></div>
+              <svg class="route-art" viewBox="0 0 360 620" fill="none">
+                <path class="map-contour" d="M-15 130c72-38 111 18 174-18s101-60 191-13M-24 157c82-39 115 18 184-18s104-59 201-12M-33 185c90-40 122 17 194-18s108-59 211-12M-40 213c98-40 129 16 205-18s112-58 221-12"/>
+                <path class="map-river" d="M44 0c52 96-19 121 32 190s76 56 85 142-35 106 26 160 87 46 112 128"/>
+                <path class="route-shadow" d="M57 501c32-34 75-18 83-70s-44-58-11-104 65 8 81-43 47-49 81-28 15 71 38 91 22 33 12 89"/>
+                <path class="route-line" d="M57 501c32-34 75-18 83-70s-44-58-11-104 65 8 81-43 47-49 81-28 15 71 38 91 22 33 12 89"/>
+                <circle cx="57" cy="501" r="9" fill="#fff" stroke="#245B47" stroke-width="3"/>
+                <circle cx="341" cy="436" r="11" fill="#C77954"/><circle cx="341" cy="436" r="4" fill="#fff"/>
+                <g class="preview-car">
+                  <animateMotion dur="7s" repeatCount="indefinite" rotate="auto"><mpath href="#hero-route"/></animateMotion>
+                  <rect x="-7" y="-11" width="14" height="22" rx="5" fill="#245B47" stroke="#fff" stroke-width="3"/><path d="M-4-5h8l2 5H-6z" fill="#dcebe1"/><path d="M-4 4h8l-1 4h-6z" fill="#91bda5"/>
+                </g>
+                <path id="hero-route" d="M57 501c32-34 75-18 83-70s-44-58-11-104 65 8 81-43 47-49 81-28 15 71 38 91 22 33 12 89"/>
+              </svg>
+              <div class="art-card">
+                <div class="art-card-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s6-4.8 6-9.3a6 6 0 1 0-12 0C4 12.2 10 17 10 17Z"/><circle cx="10" cy="7.7" r="2"/></svg></div>
+                <div><span class="art-card-label">A LITTLE FURTHER</span><strong>Pacific Coast, in motion</strong><small>3 days · 8 places · 214 km</small></div>
+              </div>
+              <span class="phone-preview-caption">Everywhere you’ve been.</span>
+            </div>
           </div>
-          <div class="art-coordinates">A DAY IN YOUR LIFE <span>·</span> SOMEWHERE, ALWAYS</div>
         </div>
-        <div class="supported-note">Works with Google Takeout <span>·</span> Records.json <span>·</span> Semantic Location History</div>
       </section>
 
       <section id="workspace" class="workspace hidden" aria-label="Timeline viewer">
@@ -105,6 +135,7 @@
               <label>To<input id="range-end" type="date" aria-label="Range end date" /></label>
             </div>
             <button id="draw-range" class="range-button" type="button">Draw range on map</button>
+            <button id="year-recap" class="recap-button" type="button">My year on the map</button>
             <button id="back-to-day" class="text-button range-reset hidden" type="button">Back to selected day</button>
           </section>
           <div class="year-control">
@@ -128,6 +159,10 @@
         </aside>
 
         <section class="main-panel">
+          <div id="demo-banner" class="demo-banner hidden">
+            <span>Viewing sample trip — drop in your own Google Timeline export to see yours.</span>
+            <label class="demo-upload-button" for="file-input">Upload my timeline</label>
+          </div>
           <div class="map-toolbar" aria-label="Map format, playback, and export">
             <div class="map-toolbar-select-group">
               <label for="map-aspect">Map format</label>
@@ -145,9 +180,18 @@
                 <option value="full-route" selected>Full route (fixed map)</option>
               </select>
             </div>
-            <label class="recording-overlay-toggle" title="Include the date card and live timeline counts in video recordings">
-              <input id="recording-stats-overlay" type="checkbox" aria-label="Include date and live counts in video recordings" checked />
-              <span>Include date card in video</span>
+            <div class="map-toolbar-select-group export-theme-group">
+              <label for="export-theme">Export theme</label>
+              <select id="export-theme" aria-label="Export visual theme">
+                <option value="minimal">Minimal Light</option>
+                <option value="midnight">Midnight Neon</option>
+                <option value="vintage">Vintage Atlas</option>
+                <option value="editorial">Editorial Film</option>
+              </select>
+            </div>
+            <label class="recording-overlay-toggle" title="Include the date and trip summary card in image and video exports">
+              <input id="recording-stats-overlay" type="checkbox" aria-label="Include the date and trip summary card in image and video exports" checked />
+              <span>Include story card</span>
             </label>
             <button id="upload-car-avatar" class="map-export-button" type="button" title="Use a headshot as the car's circular avatar">Add driver avatar</button>
             <button id="clear-car-avatar" class="map-export-button" type="button" hidden>Use default car</button>
@@ -155,6 +199,8 @@
             <button id="export-map-png" class="map-export-button" type="button">Download PNG</button>
             <button id="record-map-webm" class="map-export-button" type="button" data-video-format="webm">Record WebM</button>
             <button id="record-map-mp4" class="map-export-button" type="button" data-video-format="mp4" hidden>Record MP4</button>
+            <button id="share-export" class="map-export-button share-export hidden" type="button">Share export</button>
+            <button id="copy-caption" class="map-export-button share-export hidden" type="button">Copy caption</button>
           </div>
           <div id="map-wrap" class="map-wrap">
             <div id="map-frame" class="map-frame">
@@ -184,7 +230,15 @@
                 </select>
               </div>
               <div class="map-attribution"><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · © <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</div>
-              <div id="map-fallback" class="map-fallback hidden">The map could not load. Your timeline details are still available below.</div>
+              <div id="map-fallback" class="map-fallback hidden">
+                <div class="fallback-grid" aria-hidden="true"></div>
+                <div class="map-fallback-card">
+                  <span class="fallback-pin" aria-hidden="true">↗</span>
+                  <strong>Your journey is ready</strong>
+                  <span>The map tiles couldn’t load. Check your connection or retry; your timeline is still on this device.</span>
+                  <button id="retry-map" type="button">Retry map</button>
+                </div>
+              </div>
             </div>
           </div>
           <div class="day-details">
@@ -198,6 +252,25 @@
                 <span id="city-label-note" class="geocode-note hidden">Opt-in: sends up to 30 sampled route coordinates to <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a>, one per second; results are cached in this browser.</span>
               </div>
             </div>
+            <section id="recap-stats" class="recap-stats hidden" aria-label="Year in review stats">
+              <div class="recap-stats-heading">
+                <div><span>YOUR YEAR, IN MOTION</span><strong id="recap-title">Year in review</strong></div>
+                <label>Distance
+                  <select id="distance-unit" aria-label="Distance unit">
+                    <option value="km">km</option>
+                    <option value="mi">mi</option>
+                  </select>
+                </label>
+              </div>
+              <div class="recap-stat-grid">
+                <div><strong id="recap-distance">—</strong><span>distance traveled</span></div>
+                <div><strong id="recap-days">—</strong><span>days explored</span></div>
+                <div><strong id="recap-places">—</strong><span>unique places</span></div>
+                <div><strong id="recap-cities">—</strong><span>cities found</span></div>
+              </div>
+              <p id="recap-active-month" class="recap-active-month"></p>
+              <button id="copy-recap-caption" class="text-button" type="button">Copy year recap caption</button>
+            </section>
             <div id="events-list" class="events-list">
               <div class="empty-day">Choose a highlighted day in the calendar to see its places and movement.</div>
             </div>

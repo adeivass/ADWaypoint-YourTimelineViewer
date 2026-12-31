@@ -17,6 +17,28 @@
     square: { ratio: 1, width: 1080, height: 1080 },
     laptop: { ratio: 16 / 9, width: 1920, height: 1080 },
   };
+  const exportThemes = {
+    minimal: {
+      filter: "none", card: "rgba(255,255,255,.96)", ink: "#243129", muted: "#89938b",
+      accent: "#245b47", route: "#245b47", watermark: "rgba(255,255,255,.76)",
+      font: "Georgia, serif", border: "rgba(41,67,48,.08)",
+    },
+    midnight: {
+      filter: "brightness(.48) saturate(1.25) hue-rotate(15deg)", card: "rgba(11,25,34,.95)", ink: "#e9fbff", muted: "#9bc5ce",
+      accent: "#49e6e2", route: "#52f4ee", watermark: "rgba(11,25,34,.76)",
+      font: "Georgia, serif", border: "rgba(91,231,236,.36)",
+    },
+    vintage: {
+      filter: "sepia(.52) saturate(.82) brightness(1.04)", card: "rgba(247,237,211,.96)", ink: "#463727", muted: "#877456",
+      accent: "#9a623b", route: "#a85d36", watermark: "rgba(247,237,211,.82)",
+      font: "Georgia, serif", border: "rgba(111,82,45,.28)",
+    },
+    editorial: {
+      filter: "grayscale(.82) contrast(1.16)", card: "rgba(255,255,255,.97)", ink: "#171717", muted: "#646464",
+      accent: "#1d1d1d", route: "#c77954", watermark: "rgba(255,255,255,.8)",
+      font: "Arial, sans-serif", border: "rgba(20,20,20,.48)",
+    },
+  };
   const isMobileBrowser =
     navigator.userAgentData?.mobile ||
     /Android|iPhone|iPad|iPod|Mobile|IEMobile|Windows Phone/i.test(navigator.userAgent) ||
@@ -75,6 +97,9 @@
     carExportImagePromise: null,
     carAvatarImage: null,
     carAvatarDataUrl: null,
+    isDemo: false,
+    recapActive: false,
+    lastExport: null,
     toastTimer: null,
   };
 
@@ -339,6 +364,22 @@
     return parseRecords(data);
   }
 
+  const demoTimeline = {
+    semanticSegments: [
+      { startTime: "2026-05-16T08:30:00-07:00", endTime: "2026-05-16T09:15:00-07:00", visit: { topCandidate: { placeName: "San Francisco", semanticType: "HOME", placeLocation: { lat: 37.7749, lng: -122.4194 } } } },
+      { startTime: "2026-05-16T09:20:00-07:00", endTime: "2026-05-16T11:00:00-07:00", activity: { start: { lat: 37.7749, lng: -122.4194 }, end: { lat: 37.4636, lng: -122.4286 }, topCandidate: { type: "IN_VEHICLE" }, timelinePath: [{ point: "37.7749,-122.4194", time: "2026-05-16T09:20:00-07:00" }, { point: "37.65,-122.42", time: "2026-05-16T10:00:00-07:00" }, { point: "37.4636,-122.4286", time: "2026-05-16T11:00:00-07:00" }] } },
+      { startTime: "2026-05-16T11:00:00-07:00", endTime: "2026-05-16T12:15:00-07:00", visit: { topCandidate: { placeName: "Half Moon Bay", semanticType: "VISIT", placeLocation: { lat: 37.4636, lng: -122.4286 } } } },
+      { startTime: "2026-05-16T12:20:00-07:00", endTime: "2026-05-16T15:00:00-07:00", activity: { start: { lat: 37.4636, lng: -122.4286 }, end: { lat: 36.9741, lng: -122.0308 }, topCandidate: { type: "IN_VEHICLE" }, timelinePath: [{ point: "37.4636,-122.4286", time: "2026-05-16T12:20:00-07:00" }, { point: "37.18,-122.37", time: "2026-05-16T13:40:00-07:00" }, { point: "36.9741,-122.0308", time: "2026-05-16T15:00:00-07:00" }] } },
+      { startTime: "2026-05-16T15:00:00-07:00", endTime: "2026-05-16T18:00:00-07:00", visit: { topCandidate: { placeName: "Santa Cruz", semanticType: "VISIT", placeLocation: { lat: 36.9741, lng: -122.0308 } } } },
+      { startTime: "2026-05-17T08:45:00-07:00", endTime: "2026-05-17T10:30:00-07:00", activity: { start: { lat: 36.9741, lng: -122.0308 }, end: { lat: 36.6002, lng: -121.8947 }, topCandidate: { type: "IN_VEHICLE" }, timelinePath: [{ point: "36.9741,-122.0308", time: "2026-05-17T08:45:00-07:00" }, { point: "36.8,-121.95", time: "2026-05-17T09:35:00-07:00" }, { point: "36.6002,-121.8947", time: "2026-05-17T10:30:00-07:00" }] } },
+      { startTime: "2026-05-17T10:30:00-07:00", endTime: "2026-05-17T13:00:00-07:00", visit: { topCandidate: { placeName: "Monterey", semanticType: "VISIT", placeLocation: { lat: 36.6002, lng: -121.8947 } } } },
+      { startTime: "2026-05-17T13:15:00-07:00", endTime: "2026-05-17T16:30:00-07:00", activity: { start: { lat: 36.6002, lng: -121.8947 }, end: { lat: 36.2704, lng: -121.8081 }, topCandidate: { type: "IN_VEHICLE" }, timelinePath: [{ point: "36.6002,-121.8947", time: "2026-05-17T13:15:00-07:00" }, { point: "36.45,-121.91", time: "2026-05-17T14:50:00-07:00" }, { point: "36.2704,-121.8081", time: "2026-05-17T16:30:00-07:00" }] } },
+      { startTime: "2026-05-17T16:30:00-07:00", endTime: "2026-05-17T18:00:00-07:00", visit: { topCandidate: { placeName: "Big Sur", semanticType: "VISIT", placeLocation: { lat: 36.2704, lng: -121.8081 } } } },
+      { startTime: "2026-05-18T09:00:00-07:00", endTime: "2026-05-18T12:00:00-07:00", activity: { start: { lat: 36.2704, lng: -121.8081 }, end: { lat: 34.4208, lng: -119.6982 }, topCandidate: { type: "IN_VEHICLE" }, timelinePath: [{ point: "36.2704,-121.8081", time: "2026-05-18T09:00:00-07:00" }, { point: "35.5,-120.7", time: "2026-05-18T10:30:00-07:00" }, { point: "34.4208,-119.6982", time: "2026-05-18T12:00:00-07:00" }] } },
+      { startTime: "2026-05-18T12:00:00-07:00", endTime: "2026-05-18T16:00:00-07:00", visit: { topCandidate: { placeName: "Santa Barbara", semanticType: "VISIT", placeLocation: { lat: 34.4208, lng: -119.6982 } } } },
+    ],
+  };
+
   function deduplicate(events) {
     const seen = new Set();
     return events.filter((event) => {
@@ -367,7 +408,12 @@
       }
     }
     if (added.length) {
-      state.events = deduplicate(state.events.concat(added));
+      state.events = deduplicate((state.isDemo ? [] : state.events).concat(added));
+      state.isDemo = false;
+      state.recapActive = false;
+      clearShareActions();
+      $("#demo-banner").classList.add("hidden");
+      $("#recap-stats").classList.add("hidden");
       applyPhotonCacheToEvents(state.events);
       buildDays();
       showWorkspace();
@@ -405,6 +451,8 @@
       return option;
     }));
     select.value = years.includes(previous) ? previous : years.at(-1);
+    $("#year-recap").textContent = years.length ? `My ${years.at(-1)} Recap` : "My year on the map";
+    $("#year-recap").disabled = !years.length;
     $("#total-days").textContent = state.days.size.toLocaleString();
     $("#total-places").textContent = state.events.filter((event) => event.kind === "place").length.toLocaleString();
     const selected = state.selectedDay && state.days.has(state.selectedDay) ? state.selectedDay : [...state.days.keys()].sort().at(-1);
@@ -436,32 +484,82 @@
     updateCityLabelControl();
   }
 
+  function initializeMap() {
+    if (!window.maplibregl) {
+      $("#map-fallback").classList.remove("hidden");
+      return;
+    }
+    if (state.map) state.map.remove();
+    state.mapLoaded = false;
+    state.map = new maplibregl.Map({
+      container: "map",
+      style: "https://tiles.openfreemap.org/styles/liberty",
+      center: [0, 20],
+      zoom: 2,
+      attributionControl: false,
+      canvasContextAttributes: { preserveDrawingBuffer: true },
+    });
+    state.map.addControl(new maplibregl.NavigationControl(), "bottom-right");
+    state.map.once("load", () => {
+      state.mapLoaded = true;
+      $("#map-fallback").classList.add("hidden");
+      drawMap();
+    });
+    state.map.on("error", () => {
+      $("#map-fallback").classList.remove("hidden");
+    });
+  }
+
   function showWorkspace() {
     welcome.classList.add("hidden");
     workspace.classList.remove("hidden");
     resizeMapFrame();
-    if (!state.map && window.maplibregl) {
-      state.map = new maplibregl.Map({
-        container: "map",
-        style: "https://tiles.openfreemap.org/styles/liberty",
-        center: [0, 20],
-        zoom: 2,
-        attributionControl: false,
-        canvasContextAttributes: { preserveDrawingBuffer: true },
-      });
-      state.map.addControl(new maplibregl.NavigationControl(), "bottom-right");
-      state.map.once("load", () => {
-        state.mapLoaded = true;
-        $("#map-fallback").classList.add("hidden");
-        drawMap();
-      });
-      state.map.on("error", () => {
-        if (!state.mapLoaded) $("#map-fallback").classList.remove("hidden");
-      });
-    } else if (!window.maplibregl) {
-      $("#map-fallback").classList.remove("hidden");
-    }
+    if (!state.map) initializeMap();
     if (state.map) setTimeout(() => state.map.resize(), 50);
+  }
+
+  function loadDemoTrip() {
+    const events = deduplicate(parseData(demoTimeline));
+    if (!events.length) {
+      showToast("The sample trip could not be loaded.");
+      return;
+    }
+    stopPlayback(true);
+    clearShareActions();
+    state.events = events;
+    state.isDemo = true;
+    state.recapActive = false;
+    applyPhotonCacheToEvents(state.events);
+    buildDays();
+    const dates = [...state.days.keys()].sort();
+    state.viewMode = "range";
+    state.rangeStart = dates[0];
+    state.rangeEnd = dates.at(-1);
+    state.selectedDay = dates[0];
+    $("#range-start").value = state.rangeStart;
+    $("#range-end").value = state.rangeEnd;
+    $("#back-to-day").classList.remove("hidden");
+    $("#recap-stats").classList.add("hidden");
+    $("#demo-banner").classList.remove("hidden");
+    showWorkspace();
+    renderCalendar();
+    renderCurrentView();
+    drawMap();
+    if (state.map) startPlayback(getRangeEvents());
+  }
+
+  function retryMap() {
+    if (!window.maplibregl) {
+      showToast("The map library is unavailable. Check your connection, then retry.");
+      return;
+    }
+    const events = currentViewEvents();
+    stopPlayback();
+    state.markers.forEach((marker) => marker.remove());
+    state.markers = [];
+    removePlaybackMarker();
+    initializeMap();
+    startPlayback(events);
   }
 
   function renderCalendar() {
@@ -503,6 +601,7 @@
   }
 
   function renderDay() {
+    $("#recap-stats").classList.add("hidden");
     const key = state.selectedDay;
     const events = state.days.get(key) || [];
     const date = key ? new Date(`${key}T12:00:00`) : null;
@@ -542,6 +641,12 @@
     $("#day-title").textContent = dateRange;
     $("#day-count").textContent = `${events.length.toLocaleString()} items`;
     updateGeocodeControl(events);
+    if (state.recapActive) {
+      $("#recap-stats").classList.remove("hidden");
+      renderRecapStats(events);
+    } else {
+      $("#recap-stats").classList.add("hidden");
+    }
     renderEventRows(events, true);
   }
 
@@ -649,7 +754,79 @@
     });
   }
 
-  function drawDateRange() {
+  function recapStats(events) {
+    const days = new Set(events.map((event) => dateKey(event.date)));
+    const places = new Set(events
+      .filter((event) => event.kind === "place")
+      .map((event) => event.title.trim().toLocaleLowerCase())
+      .filter(Boolean));
+    const cities = new Set(events.flatMap((event) => {
+      if (!event.latlng) return [];
+      const city = photonCache.get(photonKey(event.latlng))?.city;
+      return city ? [city.trim().toLocaleLowerCase()] : [];
+    }));
+    const daysWithActivityPaths = new Set();
+    let distance = 0;
+    for (const event of events) {
+      if (event.kind !== "activity" || !event.path || event.path.length < 2) continue;
+      daysWithActivityPaths.add(dateKey(event.date));
+      for (let index = 1; index < event.path.length; index += 1) {
+        distance += distanceMeters(event.path[index - 1], event.path[index]) / 1000;
+      }
+    }
+    const recordsByDay = new Map();
+    for (const event of events) {
+      const key = dateKey(event.date);
+      if (event.kind !== "record" || !event.latlng || daysWithActivityPaths.has(key)) continue;
+      if (!recordsByDay.has(key)) recordsByDay.set(key, []);
+      recordsByDay.get(key).push(event);
+    }
+    for (const records of recordsByDay.values()) {
+      records.sort((a, b) => a.date - b.date);
+      for (let index = 1; index < records.length; index += 1) {
+        const previous = records[index - 1];
+        const current = records[index];
+        if (current.date - previous.date <= 2 * 60 * 60 * 1000) {
+          distance += distanceMeters(previous.latlng, current.latlng) / 1000;
+        }
+      }
+    }
+    const monthCounts = new Map();
+    for (const event of events) {
+      const key = dateKey(event.date).slice(0, 7);
+      monthCounts.set(key, (monthCounts.get(key) || 0) + 1);
+    }
+    const activeMonth = [...monthCounts.entries()].sort((a, b) => b[1] - a[1])[0] || null;
+    return { days: days.size, places: places.size, cities: cities.size, distance, activeMonth };
+  }
+
+  function renderRecapStats(events) {
+    const stats = recapStats(events);
+    const year = state.rangeStart?.slice(0, 4) || "";
+    const unit = $("#distance-unit").value;
+    const distance = unit === "mi" ? stats.distance / 1.609344 : stats.distance;
+    $("#recap-title").textContent = `${year} Year in Review`;
+    $("#recap-distance").textContent = `${Math.round(distance).toLocaleString()} ${unit}`;
+    $("#recap-days").textContent = stats.days.toLocaleString();
+    $("#recap-places").textContent = stats.places.toLocaleString();
+    $("#recap-cities").textContent = stats.cities.toLocaleString();
+    const month = stats.activeMonth
+      ? new Date(`${stats.activeMonth[0]}-01T12:00:00`).toLocaleDateString(undefined, { month: "long" })
+      : "—";
+    $("#recap-active-month").textContent = stats.activeMonth
+      ? `Most active month: ${month} · ${stats.activeMonth[1].toLocaleString()} timeline events`
+      : "No activity details were found for this year.";
+  }
+
+  function recapCaption() {
+    const stats = recapStats(getRangeEvents());
+    const unit = $("#distance-unit").value;
+    const distance = Math.round(unit === "mi" ? stats.distance / 1.609344 : stats.distance);
+    const year = state.rangeStart?.slice(0, 4) || new Date().getFullYear();
+    return `Every road I took in ${year}: ${distance} ${unit}, ${stats.days} days explored, ${stats.places} places found. 🗺️ #ADWaypoint #YearInReview`;
+  }
+
+  function drawDateRange(isRecap = false) {
     const start = $("#range-start").value;
     const end = $("#range-end").value;
     if (!start || !end) {
@@ -669,6 +846,7 @@
       return;
     }
     state.viewMode = "range";
+    state.recapActive = isRecap;
     state.rangeStart = start;
     state.rangeEnd = end;
     $("#back-to-day").classList.remove("hidden");
@@ -680,6 +858,7 @@
   function returnToSelectedDay() {
     stopPlayback();
     state.viewMode = "day";
+    state.recapActive = false;
     $("#back-to-day").classList.add("hidden");
     renderCurrentView();
     drawMap();
@@ -987,6 +1166,7 @@
   function selectDay(key) {
     if (!state.days.has(key)) return;
     stopPlayback();
+    state.recapActive = false;
     state.selectedDay = key;
     state.viewMode = "day";
     $("#back-to-day").classList.add("hidden");
@@ -1164,23 +1344,43 @@
   function drawRecordingStatsOverlay(exportCanvas) {
     const { context, preset, scaleX, scaleY } = exportCanvas;
     const isPhone = $("#map-aspect").value === "phone";
-    const marginX = (isPhone ? 10 : 20) * scaleX;
-    const marginY = (isPhone ? 10 : 20) * scaleY;
-    const paddingX = (isPhone ? 11 : 17) * scaleX;
-    const paddingY = (isPhone ? 9 : 13) * scaleY;
+    const theme = exportThemes[$("#export-theme").value] || exportThemes.minimal;
+    const marginX = isPhone ? preset.width * 0.07 : 20 * scaleX;
+    const marginY = isPhone ? preset.height * 0.15 : 20 * scaleY;
+    const paddingX = (isPhone ? 17 : 17) * scaleX;
+    const paddingY = (isPhone ? 12 : 13) * scaleY;
     const kickerSize = 8 * scaleX;
     const titleSize = (isPhone ? 14 : 17) * scaleX;
     const summarySize = 9 * scaleX;
-    const maxCardWidth = preset.width - marginX * 2 - 48 * scaleX;
+    const safeRight = isPhone ? preset.width * 0.15 : marginX;
+    const maxCardWidth = preset.width - marginX - safeRight;
     const maxTextWidth = maxCardWidth - paddingX * 2;
-    const kicker = $("#date-mode-label").textContent.trim();
-    const title = $("#selected-date").textContent.trim();
-    const summary = $("#selected-day-summary").textContent.trim();
+    const kicker = state.recapActive
+      ? "YEAR IN REVIEW"
+      : $("#export-theme").value === "editorial"
+        ? `FIELD NOTES / ${$("#selected-date").textContent.trim()}`
+        : $("#date-mode-label").textContent.trim();
+    const title = state.recapActive ? `${state.rangeStart.slice(0, 4)} · Every road you took` : $("#selected-date").textContent.trim();
+    const summaryLinesText = [$("#selected-day-summary").textContent.trim()];
+    if (state.recapActive) {
+      const stats = recapStats(getRangeEvents());
+      const unit = $("#distance-unit").value;
+      const distance = Math.round(unit === "mi" ? stats.distance / 1.609344 : stats.distance);
+      const activeMonth = stats.activeMonth
+        ? new Date(`${stats.activeMonth[0]}-01T12:00:00`).toLocaleDateString(undefined, { month: "long" })
+        : "—";
+      summaryLinesText.push(
+        `${distance} ${unit} traveled · ${stats.days} days explored`,
+        `${stats.places} unique places · ${stats.cities} cities found`,
+        `Most active month: ${activeMonth}`,
+      );
+    }
+    const summary = summaryLinesText.join(" · ");
 
     context.save();
     context.font = `700 ${kickerSize}px sans-serif`;
     const kickerWidth = context.measureText(kicker).width;
-    context.font = `500 ${titleSize}px Georgia, serif`;
+    context.font = `500 ${titleSize}px ${theme.font}`;
     const titleLines = wrapCanvasText(context, title, maxTextWidth);
     context.font = `400 ${summarySize}px sans-serif`;
     const summaryLines = wrapCanvasText(context, summary, maxTextWidth);
@@ -1211,29 +1411,41 @@
     context.shadowColor = "rgba(39,59,47,.12)";
     context.shadowBlur = 18 * scaleX;
     context.shadowOffsetY = 4 * scaleY;
-    context.fillStyle = "rgba(255,255,255,.96)";
+    context.fillStyle = theme.card;
     context.fill();
     context.shadowColor = "transparent";
     context.shadowBlur = 0;
     context.shadowOffsetY = 0;
-    context.strokeStyle = "rgba(41,67,48,.08)";
+    context.strokeStyle = theme.border;
     context.lineWidth = Math.max(1, scaleX);
     context.stroke();
+    if ($("#export-theme").value === "editorial") {
+      context.save();
+      context.strokeStyle = theme.ink;
+      context.lineWidth = Math.max(1, 1.5 * scaleX);
+      context.strokeRect(marginX + 4 * scaleX, marginY + 4 * scaleY, cardWidth - 8 * scaleX, cardHeight - 8 * scaleY);
+      context.fillStyle = theme.ink;
+      for (let perforationY = marginY + 10 * scaleY; perforationY < marginY + cardHeight - 8 * scaleY; perforationY += 12 * scaleY) {
+        context.fillRect(marginX + 7 * scaleX, perforationY, 2 * scaleX, 4 * scaleY);
+        context.fillRect(marginX + cardWidth - 9 * scaleX, perforationY, 2 * scaleX, 4 * scaleY);
+      }
+      context.restore();
+    }
 
     let textY = marginY + paddingY;
     context.textBaseline = "top";
-    context.fillStyle = "#8e9990";
+    context.fillStyle = theme.muted;
     context.font = `700 ${kickerSize}px sans-serif`;
     context.fillText(kicker, marginX + paddingX, textY);
     textY += kickerLineHeight + 5 * scaleY;
-    context.fillStyle = "#243129";
-    context.font = `500 ${titleSize}px Georgia, serif`;
+    context.fillStyle = theme.ink;
+    context.font = `500 ${titleSize}px ${theme.font}`;
     for (const line of titleLines) {
       context.fillText(line, marginX + paddingX, textY);
       textY += titleLineHeight;
     }
     textY += 5 * scaleY;
-    context.fillStyle = "#89938b";
+    context.fillStyle = theme.muted;
     context.font = `400 ${summarySize}px sans-serif`;
     for (const line of summaryLines) {
       context.fillText(line, marginX + paddingX, textY);
@@ -1242,12 +1454,66 @@
     context.restore();
   }
 
+  function drawExportRoute(context, scaleX, scaleY, theme) {
+    const track = state.playback.track;
+    if (track.length < 2) return;
+    const steps = Math.max(1, Math.ceil(track.length / 2000));
+    const end = Math.min(track.length - 1, Math.floor(state.playback.progress * (track.length - 1)));
+    if (end < 1) return;
+    context.save();
+    context.beginPath();
+    for (let index = 0; index <= end; index += steps) {
+      const point = state.map.project([track[index].lng, track[index].lat]);
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+      if (index === 0) context.moveTo(point.x * scaleX, point.y * scaleY);
+      else context.lineTo(point.x * scaleX, point.y * scaleY);
+    }
+    const finalPoint = state.map.project([track[end].lng, track[end].lat]);
+    context.lineTo(finalPoint.x * scaleX, finalPoint.y * scaleY);
+    context.strokeStyle = theme.route;
+    context.lineWidth = 3.2 * Math.min(scaleX, scaleY);
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    if ($("#export-theme").value === "midnight") {
+      context.shadowColor = "#52f4ee";
+      context.shadowBlur = 12 * scaleX;
+    }
+    context.stroke();
+    context.restore();
+  }
+
+  function drawExportWatermark({ context, preset, scaleX, scaleY }) {
+    const isPhone = $("#map-aspect").value === "phone";
+    const theme = exportThemes[$("#export-theme").value] || exportThemes.minimal;
+    const fontSize = Math.max(10, 10 * scaleX);
+    const paddingX = 8 * scaleX;
+    const paddingY = 5 * scaleY;
+    context.save();
+    context.font = `600 ${fontSize}px sans-serif`;
+    const text = "Made with ADWaypoint";
+    const textWidth = context.measureText(text).width;
+    const width = textWidth + paddingX * 2;
+    const height = fontSize + paddingY * 2;
+    const x = isPhone ? preset.width * 0.07 : preset.width - width - 20 * scaleX;
+    const y = isPhone ? preset.height * 0.73 : preset.height - height - 19 * scaleY;
+    context.fillStyle = theme.watermark;
+    context.fillRect(x, y, width, height);
+    context.fillStyle = theme.muted;
+    context.textBaseline = "top";
+    context.fillText(text, x + paddingX, y + paddingY);
+    context.restore();
+  }
+
   function paintExportFrame(exportCanvas, carImage, includeStatsOverlay = false) {
     const { canvas, context, preset, scaleX, scaleY } = exportCanvas;
     const mapCanvas = state.map.getCanvas();
+    const theme = exportThemes[$("#export-theme").value] || exportThemes.minimal;
     context.fillStyle = "#e9eee7";
     context.fillRect(0, 0, canvas.width, canvas.height);
+    if ("filter" in context) context.filter = theme.filter;
     context.drawImage(mapCanvas, 0, 0, canvas.width, canvas.height);
+    if ("filter" in context) context.filter = "none";
+    drawExportRoute(context, scaleX, scaleY, theme);
 
     for (const marker of state.markers) {
       const element = marker.getElement();
@@ -1302,6 +1568,7 @@
       context.restore();
     }
     if (includeStatsOverlay) drawRecordingStatsOverlay(exportCanvas);
+    drawExportWatermark(exportCanvas);
     return preset;
   }
 
@@ -1329,13 +1596,76 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function updateShareActions(blob, filename) {
+    state.lastExport = { blob, filename };
+    $("#share-export").classList.remove("hidden");
+    $("#copy-caption").classList.remove("hidden");
+  }
+
+  function clearShareActions() {
+    state.lastExport = null;
+    $("#share-export").classList.add("hidden");
+    $("#copy-caption").classList.add("hidden");
+  }
+
+  function socialCaption() {
+    if (state.recapActive) return recapCaption();
+    const title = $("#selected-date").textContent.trim();
+    return `A little further: ${title}. Replaying my places and paths with ADWaypoint. #ADWaypoint #GoogleTimeline`;
+  }
+
+  async function shareLastExport() {
+    if (!state.lastExport) return;
+    const { blob, filename } = state.lastExport;
+    if (typeof navigator.share === "function" && typeof File === "function") {
+      const file = new File([blob], filename, { type: blob.type });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: "My trip with ADWaypoint", text: socialCaption() });
+          return;
+        } catch (error) {
+          if (error.name === "AbortError") return;
+          showToast(`Could not share the export: ${error.message}`);
+          return;
+        }
+      }
+    }
+    downloadBlob(blob, filename);
+    showToast("File sharing is not available here, so the export was downloaded again.");
+  }
+
+  async function copySocialCaption() {
+    const caption = socialCaption();
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(caption);
+      } else {
+        const field = document.createElement("textarea");
+        field.value = caption;
+        field.setAttribute("readonly", "");
+        field.style.position = "fixed";
+        field.style.opacity = "0";
+        document.body.append(field);
+        field.select();
+        const copied = document.execCommand("copy");
+        field.remove();
+        if (!copied) throw new Error("clipboard access was denied");
+      }
+      showToast("Caption copied. Paste it into your post.");
+    } catch (error) {
+      showToast(`Could not copy the caption: ${error.message}`);
+    }
+  }
+
   async function exportMapPng() {
     const exportCanvas = createExportCanvas();
     const carImage = await getPlaybackCarImage();
-    const preset = paintExportFrame(exportCanvas, carImage);
+    const preset = paintExportFrame(exportCanvas, carImage, $("#recording-stats-overlay").checked);
     const blob = await canvasToBlob(exportCanvas.canvas, "image/png");
     const aspect = $("#map-aspect").value;
-    downloadBlob(blob, `adwaypoint-${aspect}-${preset.width}x${preset.height}.png`);
+    const filename = `adwaypoint-${aspect}-${preset.width}x${preset.height}.png`;
+    downloadBlob(blob, filename);
+    updateShareActions(blob, filename);
     showToast("Map image downloaded. Export was created on this device.");
   }
 
@@ -1410,7 +1740,9 @@
       if (!state.discardVideo && chunks.length) {
         const blob = new Blob(chunks, { type: recorder.mimeType || mimeType });
         const aspect = $("#map-aspect").value;
-        downloadBlob(blob, `adwaypoint-${aspect}-timeline.${format}`);
+        const filename = `adwaypoint-${aspect}-timeline.${format}`;
+        downloadBlob(blob, filename);
+        updateShareActions(blob, filename);
         showToast(`${videoFormatLabels[format]} video downloaded. Export was created on this device.`);
       } else if (!state.discardVideo) {
         showToast("The browser did not produce any video data.");
@@ -2263,7 +2595,26 @@
     }
     renderCalendar();
   });
-  $("#draw-range").addEventListener("click", drawDateRange);
+  $("#draw-range").addEventListener("click", () => drawDateRange());
+  $("#year-recap").addEventListener("click", () => {
+    const years = [...new Set([...state.days.keys()].map((key) => key.slice(0, 4)))].sort();
+    const year = years.at(-1);
+    if (!year) return;
+    state.visibleMonth = new Date(Number(year), 0, 1);
+    $("#year-select").value = year;
+    $("#range-start").value = `${year}-01-01`;
+    $("#range-end").value = `${year}-12-31`;
+    renderCalendar();
+    drawDateRange(true);
+  });
+  $("#try-demo").addEventListener("click", loadDemoTrip);
+  $("#retry-map").addEventListener("click", retryMap);
+  $("#distance-unit").addEventListener("change", () => {
+    if (state.recapActive) renderRecapStats(getRangeEvents());
+  });
+  $("#copy-recap-caption").addEventListener("click", copySocialCaption);
+  $("#share-export").addEventListener("click", shareLastExport);
+  $("#copy-caption").addEventListener("click", copySocialCaption);
   $("#back-to-day").addEventListener("click", returnToSelectedDay);
   $("#resolve-places").addEventListener("click", resolvePlaceNames);
   $("#resolve-city-labels").addEventListener("click", resolveCityLabels);
@@ -2348,8 +2699,15 @@
     state.viewMode = "day";
     state.rangeStart = null;
     state.rangeEnd = null;
+    state.isDemo = false;
+    state.recapActive = false;
+    clearShareActions();
     workspace.classList.add("hidden");
     welcome.classList.remove("hidden");
+    $("#demo-banner").classList.add("hidden");
+    $("#recap-stats").classList.add("hidden");
+    $("#year-recap").disabled = true;
+    $("#year-recap").textContent = "My year on the map";
     $("#back-to-day").classList.add("hidden");
     $("#range-start").value = "";
     $("#range-end").value = "";
