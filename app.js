@@ -1600,20 +1600,26 @@
 
   function updateShareActions(blob, filename) {
     state.lastExport = { blob, filename };
+    const format = filename.split(".").at(-1)?.toUpperCase() || "export";
+    $("#share-export").textContent = `Share latest ${format} export`;
     $("#share-export").classList.remove("hidden");
-    $("#copy-caption").classList.remove("hidden");
+    $("#share-composer").open = true;
   }
 
   function clearShareActions() {
     state.lastExport = null;
     $("#share-export").classList.add("hidden");
-    $("#copy-caption").classList.add("hidden");
+    $("#share-export").textContent = "Share latest export";
   }
 
   function socialCaption() {
     if (state.recapActive) return recapCaption();
     const title = $("#selected-date").textContent.trim();
     return `A little further: ${title}. Replaying my places and paths with ADWaypoint. #ADWaypoint #GoogleTimeline`;
+  }
+
+  function shareCaption() {
+    return $("#share-caption").value.trim() || socialCaption();
   }
 
   async function shareLastExport() {
@@ -1623,7 +1629,7 @@
       const file = new File([blob], filename, { type: blob.type });
       try {
         if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: "My trip with ADWaypoint", text: socialCaption() });
+          await navigator.share({ files: [file], title: "My trip with ADWaypoint", text: shareCaption() });
           return;
         }
       } catch (error) {
@@ -1637,8 +1643,8 @@
     showToast("File sharing is not available here, so the export was downloaded again.");
   }
 
-  async function copySocialCaption() {
-    const caption = socialCaption();
+  async function copySocialCaption(event) {
+    const caption = event?.currentTarget?.id === "copy-recap-caption" ? recapCaption() : shareCaption();
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(caption);

@@ -199,9 +199,19 @@
             <button id="export-map-png" class="map-export-button" type="button">Download PNG</button>
             <button id="record-map-webm" class="map-export-button" type="button" data-video-format="webm">Record WebM</button>
             <button id="record-map-mp4" class="map-export-button" type="button" data-video-format="mp4" hidden>Record MP4</button>
-            <button id="share-export" class="map-export-button share-export hidden" type="button">Share export</button>
-            <button id="copy-caption" class="map-export-button share-export hidden" type="button">Copy caption</button>
+            <button id="share-export" class="map-export-button hidden" type="button">Share latest export</button>
           </div>
+          <details id="share-composer" class="share-composer">
+            <summary>Add a message and hashtags</summary>
+            <div class="share-composer-body">
+              <p class="share-composer-note">After you download a PNG or record a video, tap <strong>Share latest export</strong> to send that generated file through your device’s share sheet. Choose a social app and confirm there. ADWaypoint does not upload your export.</p>
+              <label class="share-caption-label" for="share-caption">Message and hashtags</label>
+              <textarea id="share-caption" rows="3" placeholder="Add your message and hashtags. Leave blank to use a suggested caption."></textarea>
+              <div class="share-composer-actions">
+                <button id="copy-caption" class="map-export-button" type="button">Copy caption</button>
+              </div>
+            </div>
+          </details>
           <div id="map-wrap" class="map-wrap">
             <div id="map-frame" class="map-frame">
               <div id="map" role="application" aria-label="Map of timeline locations"></div>
@@ -286,13 +296,13 @@
         <details class="privacy-terms">
           <summary>Privacy &amp; terms</summary>
           <div class="privacy-terms-copy">
-            <p><strong>Privacy:</strong> Timeline JSON files and headshots are processed in your browser and are not uploaded to an ADWaypoint server. Map tiles, map styles, fonts, and app libraries are requested from their providers and may receive standard connection data such as your IP address. If you choose a place-name or city-name lookup, the selected coordinates are sent to Photon. Lookup results may be cached in this browser; use <strong>Clear data</strong> to remove the app's local timeline and lookup data.</p>
+            <p><strong>Privacy:</strong> Timeline JSON files, headshots, and media selected for sharing are processed in your browser and are not uploaded to an ADWaypoint server. When you choose to share, your browser passes the selected media and caption to the app you choose in its share sheet. Map tiles, map styles, fonts, and app libraries are requested from their providers and may receive standard connection data such as your IP address. If you choose a place-name or city-name lookup, the selected coordinates are sent to Photon. Lookup results may be cached in this browser; use <strong>Clear data</strong> to remove the app's local timeline and lookup data.</p>
             <p><strong>Terms:</strong> ADWaypoint is provided free of charge and “as is,” without warranties to the extent permitted by law. It is a viewer, not a backup service; keep your own copies of original timeline exports and verify important information independently. To the extent permitted by law, the developer is not responsible for loss or damage arising from use of the app. Nothing here limits rights or liabilities that cannot legally be excluded. Third-party services are subject to their own terms and privacy policies.</p>
           </div>
         </details>
       </footer>
     </main>
     <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js" crossorigin=""></script>
-    <script src="app.js?v=year-recap-20261230-1"></script>
+    <script src="app.js?v=share-generated-export-20261230-1"></script>
   </body>
 </html>

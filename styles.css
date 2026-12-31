@@ -145,6 +145,15 @@ button.calendar-day:hover { background: #eef2ed; }
 .map-export-button { color: var(--green); font-weight: 600; cursor: pointer; }
 .map-export-button:hover:not(:disabled) { background: var(--green-pale); }
 .map-export-button:disabled { cursor: wait; opacity: .6; }
+.share-composer { border-bottom: 1px solid var(--line); background: #fff; }
+.share-composer > summary { padding: 10px 12px; color: var(--green); font-size: 11px; font-weight: 700; cursor: pointer; }
+.share-composer-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 12px 12px; }
+.share-composer-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.share-caption-label { color: var(--muted); font-size: 10px; }
+.share-composer textarea { width: 100%; min-width: 0; min-height: 66px; padding: 8px; border: 1px solid var(--line); border-radius: 3px; color: var(--ink); font: inherit; font-size: 11px; resize: vertical; }
+.share-composer textarea:focus { outline: 2px solid rgba(36,91,71,.2); border-color: #9bb5a2; }
+.share-composer textarea::placeholder { color: #9aa39b; }
+.share-composer-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .map-wrap { flex: 1 1 67.2%; min-height: 540px; position: relative; background: #e1e8e1; }
 .map-frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); overflow: hidden; background: #e9eee7; box-shadow: 0 4px 22px rgba(39,59,47,.12); }
 #map { position: absolute; inset: 0; z-index: 1; }
@@ -318,6 +327,8 @@ button.calendar-day:hover { background: #eef2ed; }
   .map-toolbar-select-group label { font-size: 9px; }
   .map-toolbar select, .map-export-button { padding: 6px 5px; font-size: 9px; }
   .recording-overlay-toggle { font-size: 9px; }
+  .share-composer > summary { padding: 10px; }
+  .share-composer-body { gap: 8px; padding: 0 10px 10px; }
   .map-legend { left: 10px; }
   .playback-bar { left: 10px; right: 76px; bottom: 61px; gap: 6px; padding: 6px; }
   .playback-time { min-width: 0; max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
